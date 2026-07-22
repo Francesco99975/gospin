@@ -18,6 +18,8 @@
   "author": "__username__",
   "license": "ISC",
   "dependencies": {
+    "@alpinejs/collapse": "^3.15.12",
+    "@alpinejs/focus": "^3.15.12",
     "alpinejs": "^3.15.11",
     "htmx.org": "^2.0.8"
   },

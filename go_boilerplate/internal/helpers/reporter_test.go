@@ -11,12 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/labstack/gommon/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-func init() { log.SetLevel(log.OFF) }
 
 func createFileWithModTime(tb testing.TB, path string, modTime time.Time) {
 	tb.Helper()

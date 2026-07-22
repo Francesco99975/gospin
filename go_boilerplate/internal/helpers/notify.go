@@ -2,11 +2,11 @@ package helpers
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/__username__/go_boilerplate/cmd/boot"
-	"github.com/labstack/gommon/log"
 )
 
 func Notify(topic string, message string) {
@@ -14,11 +14,11 @@ func Notify(topic string, message string) {
 		strings.NewReader(message))
 
 	if err != nil {
-		log.Warnf("Failed to send notification: %v", err)
+		slog.Warn("Failed to send notification", slog.Any("error", err))
 	}
 
 	if resp != nil {
-		log.Debugf("Notification sent with status code: %d", resp.StatusCode)
+		slog.Debug("Notification sent with status code", slog.Int("status", resp.StatusCode))
 		defer func() { _ = resp.Body.Close() }()
 	}
 }

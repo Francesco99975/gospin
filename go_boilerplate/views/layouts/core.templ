@@ -3,17 +3,31 @@ package layouts
 import (
 	"github.com/__username__/go_boilerplate/internal/config"
 	"github.com/__username__/go_boilerplate/views/components"
+	"github.com/__username__/go_boilerplate/views/ui"
 )
 
 templ CoreHTML(site config.Site) {
 	<!DOCTYPE html>
 	<html lang="en">
 		@components.SEO(site)
-		<body class="bg-std antialiased min-h-screen transition-colors">
+		<body
+			class="bg-std antialiased min-h-screen transition-colors"
+			x-data="{
+				navOpen: false,
+				toasts: [],
+				pushToast(kind, msg) {
+					const id = Date.now() + Math.random();
+					this.toasts.push({id, kind, msg});
+					setTimeout(()=>{ this.toasts = this.toasts.filter(t=>t.id!==id); }, 5000);
+				}
+			}"
+			x-on:toast.window="pushToast($event.detail.kind, $event.detail.msg)"
+		>
 			{ children... }
 		</body>
 		for _, script := range site.PageScripts {
 			@components.Script(script.JSFile, site.Nonce, script.JSIntegrity)
 		}
+		@ui.ToastStack()
 	</html>
 }

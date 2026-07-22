@@ -2,10 +2,10 @@ package connections
 
 import (
 	"encoding/json"
+	"log/slog"
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/labstack/gommon/log"
 )
 
 type Client struct {
@@ -36,7 +36,7 @@ func (client *Client) read() {
 	// Configure Wait time for Pong response, use Current time + pongWait
 	// This has to be done here to set the first initial timer.
 	if err := client.socket.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
-		log.Error(err)
+		slog.Error("error setting read deadline", slog.Any("error", err))
 		return
 	}
 
@@ -44,24 +44,25 @@ func (client *Client) read() {
 
 	for {
 		_, payload, err := client.socket.ReadMessage()
-		log.Debugf("payload: %v", string(payload))
+		slog.Debug("message received", slog.String("payload", string(payload)))
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-				log.Errorf("error reading message: %v", err)
+				slog.Debug("error reading message", slog.Any("error", err))
 			}
 			return
 		}
 
 		var request Event
 		if err := json.Unmarshal(payload, &request); err != nil {
-			log.Errorf("error marshalling message: %v", err)
+			slog.Error("error marshalling message", slog.Any("error", err))
 			return // Breaking the connection here might be harsh xD
 		}
 
-		log.Debugf("event received: %v", request)
+		slog.Debug("event received", slog.Any("request", request))
 
 		if err := client.manager.routeEvent(request, client); err != nil {
-			log.Errorf("Error handeling Message: %v", err)
+			slog.Error("error routing event", slog.Any("error", err))
+			return
 		}
 	}
 }
@@ -82,7 +83,8 @@ func (client *Client) write() {
 				// Manager has closed this connection channel, so communicate that to frontend
 				if err := client.socket.WriteMessage(websocket.CloseMessage, nil); err != nil {
 					// Log that the connection is closed and the reason
-					log.Infof("connection closed: %v", err)
+					slog.Info("connection closed", slog.Any("error", err))
+
 				}
 				// Return to close the goroutine
 				return
@@ -90,19 +92,19 @@ func (client *Client) write() {
 
 			data, err := json.Marshal(message)
 			if err != nil {
-				log.Error(err)
+				slog.Error("error marshalling message", slog.Any("error", err))
 				return // closes the connection, should we really
 			}
 			// Write a Regular text message to the connection
 			if err := client.socket.WriteMessage(websocket.TextMessage, data); err != nil {
-				log.Error(err)
+				slog.Error("error writing message", slog.Any("error", err))
 			}
-			log.Debug("sent message")
+			slog.Debug("message sent", slog.String("message", message.Type))
 		case <-ticker.C:
-			log.Debug("Ping")
+			slog.Debug("ping")
 			// Send the Ping
 			if err := client.socket.WriteMessage(websocket.PingMessage, []byte{}); err != nil {
-				log.Errorf("writemsg: %v", err)
+				slog.Error("error writing message", slog.Any("error", err))
 				return // return to break this goroutine triggeing cleanup
 			}
 		}
@@ -112,6 +114,6 @@ func (client *Client) write() {
 // pongHandler is used to handle PongMessages for the Client
 func (client *Client) pongHandler(pongMsg string) error {
 	// Current time + Pong Wait time
-	log.Debug("pong")
+	slog.Debug("pong")
 	return client.socket.SetReadDeadline(time.Now().Add(pongWait))
 }

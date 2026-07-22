@@ -3,10 +3,11 @@ package connections
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
+	"github.com/__username__/go_boilerplate/cmd/boot"
 	"github.com/labstack/echo/v4"
-	"github.com/labstack/gommon/log"
 	uuid "github.com/satori/go.uuid"
 )
 
@@ -90,11 +91,9 @@ func (cm *ConnectionManager) Run() {
 func (cm *ConnectionManager) ServeWS(c echo.Context) error {
 	socket, err := upgrader.Upgrade(c.Response(), c.Request(), nil)
 	if err != nil {
-		log.Fatal("Serve HTTP Sockets Error: ", err)
+		boot.FatalLog("Serve HTTP Sockets Error", err)
 		return err
 	}
-
-	log.Info("Connection Received")
 
 	client := &Client{
 		id:      uuid.NewV4().String(),
@@ -106,6 +105,8 @@ func (cm *ConnectionManager) ServeWS(c echo.Context) error {
 		sauce:   c.Request().Header.Get("Referer"),
 		agent:   c.Request().Header.Get("User-Agent"),
 	}
+
+	slog.Info("New Connection", slog.String("id", client.id), slog.String("ip", client.ip), slog.String("sauce", client.sauce), slog.String("agent", client.agent))
 
 	cm.connect <- client
 

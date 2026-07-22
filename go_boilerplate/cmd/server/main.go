@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"log/slog"
 	"os"
 	"os/signal"
 	"time"
 
 	"github.com/__username__/go_boilerplate/cmd/boot"
 	"github.com/__username__/go_boilerplate/internal/config"
+	"github.com/labstack/echo/v4"
 
 	//===
 	"github.com/__username__/go_boilerplate/internal/database"
@@ -22,6 +24,8 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+
+	slog.SetDefault(boot.NewLogger())
 
 	if err := config.LoadManifest("./static"); err != nil {
 		log.Fatalf("Failed to load Vite manifest: %v", err)
@@ -37,16 +41,22 @@ func main() {
 	//===
 	database.Setup(boot.Environment.DSN)
 	defer database.Close()
+	slog.Info("Connected to database")
 	===//
 
 	e := createRouter(ctx)
 
 	go func() {
-		e.Logger.Infof("Running Server on port %s", port)
-		e.Logger.Infof("Accessible locally at: http://localhost:%s", port)
-		e.Logger.Infof("Accessible on the internet at: %s", boot.Environment.URL)
-		e.Logger.Infof("Press Ctrl+C to stop the server and exit.")
-		e.Logger.Fatal(e.Start(":" + port))
+		slog.Info("Starting Server",
+			slog.String("framework", "echo"),
+			slog.String("version", echo.Version),
+			slog.String("port", port),
+		)
+		slog.Info("Local Access", slog.String("url", fmt.Sprintf("http://localhost:%s", port)))
+		slog.Info("Internet Access", slog.String("url", boot.Environment.URL))
+		slog.Info("Press Ctrl+C to stop the server and exit.")
+		err := e.Start(":" + port)
+		boot.FatalLog("Server exited, could not start", err)
 	}()
 
 	quit := make(chan os.Signal, 1)
@@ -57,6 +67,6 @@ func main() {
 	defer cancel()
 	if err := e.Shutdown(ctx); err != nil {
 		helpers.Notify("go_boilerplate", fmt.Sprintf("Server forced to shutdown: %v", err))
-		e.Logger.Fatal(err)
+		boot.FatalLog("Server forced to shutdown", err)
 	}
 }

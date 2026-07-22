@@ -2,9 +2,9 @@
 package tools
 
 import (
+	"log/slog"
 	"sync"
 
-	"github.com/labstack/gommon/log"
 	"github.com/robfig/cron/v3"
 )
 
@@ -20,22 +20,20 @@ var (
 	once          sync.Once
 )
 
-// init — YOUR ORIGINAL, PERFECT, IDIOMATIC GO
-func init() {
+func InitCron() {
 	once.Do(func() {
-		log.Info("Initializing cron scheduler...")
+		slog.Info("Initializing cron scheduler")
 		cronScheduler = cron.New(cron.WithSeconds()) // ← seconds enabled!
 		cronScheduler.Start()
 	})
 }
 
-// AddJob — YOUR EXACT API, NOW 100% SAFE
 func AddJob(id string, schedule string, task func()) error {
 	jobMutex.Lock()
 	defer jobMutex.Unlock()
 
 	if _, exists := jobs[id]; exists {
-		log.Warnf("Job with ID %s already exists, skipping", id)
+		slog.Warn("Job with ID already exists", slog.String("id", id))
 		return nil
 	}
 
@@ -48,7 +46,7 @@ func AddJob(id string, schedule string, task func()) error {
 		ID:      id,
 		EntryID: entryID,
 	}
-	log.Infof("Scheduled job ID: %s", id)
+	slog.Info("Scheduled job ID", slog.String("id", id))
 	return nil
 }
 
@@ -58,7 +56,7 @@ func UpdateJob(id string, schedule string, task func()) error {
 
 	job, exists := jobs[id]
 	if !exists {
-		log.Errorf("Job with ID %s not found", id)
+		slog.Warn("Job with ID not found", slog.String("id", id))
 		return nil
 	}
 
@@ -73,7 +71,7 @@ func UpdateJob(id string, schedule string, task func()) error {
 		ID:      id,
 		EntryID: entryID,
 	}
-	log.Infof("Updated job ID: %s", id)
+	slog.Info("Updated job ID", slog.String("id", id))
 	return nil
 }
 
@@ -83,19 +81,19 @@ func RemoveJob(id string) {
 
 	job, ok := jobs[id]
 	if !ok {
-		log.Errorf("Job with ID %s not found", id)
+		slog.Warn("Job with ID not found", slog.String("id", id))
 		return
 	}
 
 	cronScheduler.Remove(job.EntryID)
 	delete(jobs, id)
-	log.Infof("Removed job ID: %s", id)
+	slog.Info("Removed job ID", slog.String("id", id))
 }
 
 // Graceful shutdown — call this in main() or tests
 func ShutdownCron() {
 	if cronScheduler != nil {
-		log.Info("Shutting down cron scheduler...")
+		slog.Info("Shutting down cron scheduler")
 		cronScheduler.Stop()
 	}
 }

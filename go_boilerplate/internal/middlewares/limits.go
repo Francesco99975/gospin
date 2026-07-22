@@ -1,19 +1,23 @@
 package middlewares
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/__username__/go_boilerplate/cmd/boot"
-	"github.com/__username__/go_boilerplate/internal/apperrors"
+	"github.com/google/uuid"
+
 	"github.com/__username__/go_boilerplate/internal/enums"
+	"github.com/__username__/go_boilerplate/internal/httperr"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 )
 
 // rateLimiter returns a configured middleware.RateLimiter
 func RateLimiter() echo.MiddlewareFunc {
+	herr := httperr.New("rate limiter", "RateLimiter", fmt.Sprintf("rate_limiter-middleware_%s", uuid.New().String()))
 	// Config per environment
 	var config middleware.RateLimiterConfig
 
@@ -35,7 +39,7 @@ func RateLimiter() echo.MiddlewareFunc {
 						"error": "Too many requests (dev mode)",
 					})
 				} else {
-					return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusTooManyRequests, Message: "Too many requests (dev mode)", UserMessage: "Too many requests (dev mode)"}, nil)
+					return herr.HandleEchoPage(http.StatusTooManyRequests, err)
 				}
 			},
 			DenyHandler: func(c echo.Context, identifier string, err error) error {
@@ -45,7 +49,7 @@ func RateLimiter() echo.MiddlewareFunc {
 						"error": "Rate limit exceeded. Try again later.",
 					})
 				} else {
-					return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusTooManyRequests, Message: "Rate limit exceeded. Try again later. (dev mode)", UserMessage: "Rate limit exceeded. Try again later. (dev mode)"}, nil)
+					return herr.HandleEchoPage(http.StatusTooManyRequests, err)
 				}
 			},
 		}
@@ -68,7 +72,7 @@ func RateLimiter() echo.MiddlewareFunc {
 						"error": "Too many requests",
 					})
 				} else {
-					return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusTooManyRequests, Message: "Too many requests"}, nil)
+					return herr.Handle(c.Response(), http.StatusTooManyRequests, err)
 				}
 
 			},
@@ -80,7 +84,7 @@ func RateLimiter() echo.MiddlewareFunc {
 						"retryIn": "180",
 					})
 				} else {
-					return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusTooManyRequests, Message: "Rate limit exceeded. Try again later."}, nil)
+					return herr.HandleEchoPage(http.StatusTooManyRequests, err)
 				}
 			},
 		}

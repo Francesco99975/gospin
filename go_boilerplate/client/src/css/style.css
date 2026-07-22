@@ -3,143 +3,492 @@
 @source "../../src/**/*.{js,ts}";
 @source "../../../views/**/*.templ";
 
+/* =============================================================
+   BASE UI — a neutral, flat-and-rounded skin.
+
+   This is the "general look" companion to the cyberpunk style.css.
+   It intentionally reuses the SAME design-token names (primary, accent,
+   std, panel, fg, muted, success/error/warning/info) so every Tailwind
+   utility (bg-primary, text-accent, border-border, …) keeps working
+   across both themes. What changes here is the *chrome*: no clip-path
+   corners, no neon glow / glitch / flicker / scanlines. Instead we lean
+   on the effects people expect from mainstream web UIs — rounded
+   corners, soft shadows, gentle hover lifts, focus rings, and smooth
+   transitions.
+   ============================================================= */
+
+/* ============================================================= */
+/* LIGHT THEME                                                    */
+/* ============================================================= */
 @theme {
-  --color-std: oklch(96.5% 0.005 240.5);
-  --color-primary: oklch(54.8% 0.223 218.5);
-  --color-accent: oklch(74.5% 0.243 173.2);
+    --color-std: oklch(97% 0.005 250);
+    --color-panel: oklch(100% 0 0);
+    --color-border: oklch(90% 0.008 250);
+    --color-fg: oklch(22% 0.015 260);
+    --color-muted: oklch(50% 0.015 250);
 
-  --color-success: oklch(64.2% 0.249 156.8);
-  --color-error: oklch(59.8% 0.282 25.3);
-  --color-warning: oklch(70.1% 0.254 45.2);
-  --color-info: oklch(67.9% 0.202 215.4);
+    --color-primary: oklch(55% 0.16 265);
+    --color-primary-fg: oklch(98% 0.005 250);
+    --color-accent: oklch(60% 0.11 195);
+    --color-accent-fg: oklch(98% 0.005 250);
+
+    --color-success: oklch(58% 0.16 145);
+    --color-error: oklch(55% 0.2 25);
+    --color-warning: oklch(68% 0.16 75);
+    --color-info: oklch(58% 0.14 235);
+
+    /* Conventional aliases — the baseui components use mainstream token names
+       (foreground / surface / background / primary-foreground / ring). These
+       point at the same values as the cyberpunk-compatible names above so both
+       naming schemes resolve to one palette. Change a value once, both update. */
+    --color-background: var(--color-std);
+    --color-surface: var(--color-panel);
+    --color-foreground: var(--color-fg);
+    --color-primary-foreground: var(--color-primary-fg);
+    --color-accent-foreground: var(--color-accent-fg);
+    --color-ring: var(--color-primary);
+
+    --font-sans: "Inter", "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
+
+    /* Corner rounding scale — a single knob for the whole system. */
+    --radius: 0.625rem;
+
+    /* Soft, layered shadows for elevation (replaces neon glow). */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-md:
+        0 2px 8px -1px rgb(0 0 0 / 0.08), 0 1px 3px -1px rgb(0 0 0 / 0.06);
+    --shadow-lg:
+        0 10px 24px -6px rgb(0 0 0 / 0.12), 0 4px 8px -4px rgb(0 0 0 / 0.08);
 }
 
-/* Base layer for global and dark mode setup */
 @layer base {
-  html {
-    scroll-behavior: smooth;
-    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-    transition: background-color 0.3s ease;
-    color-scheme: light; /* ensures system UI respects light mode */
-  }
-
-  html.dark {
-    color-scheme: dark; /* ensures system UI respects dark mode */
-  }
-
-  .dark {
-    /* Dark theme overrides */
-    --color-std: oklch(32.1% 0.045 230.5);
-    --color-primary: oklch(74.2% 0.223 218.5);
-    --color-accent: oklch(84.3% 0.243 173.2);
-
-    --color-success: oklch(83.5% 0.249 156.8);
-    --color-error: oklch(78.2% 0.282 25.3);
-    --color-warning: oklch(80.5% 0.254 45.2);
-    --color-info: oklch(87.1% 0.202 215.4);
-  }
-
-  [x-cloak] {
-    display: none !important;
-  }
-
-  .htmx-indicator {
-    opacity: 0;
-    transition: opacity 200ms ease-in;
-  }
-
-  .htmx-request .htmx-indicator,
-  .htmx-request.htmx-indicator {
-    opacity: 1;
-  }
-
-  /* Animations */
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.7; }
-  }
-  .animate-pulse-slow {
-    animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  }
-
-  @keyframes float {
-    0% { transform: translateY(0px); }
-    50% { transform: translateY(-20px); }
-    100% { transform: translateY(0px); }
-  }
-  .animate-float {
-    animation: float 6s ease-in-out infinite;
-  }
-
-  @keyframes gradient {
-    0% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
-  }
-  .animate-gradient {
-    background-size: 200% 200%;
-    animation: gradient 15s ease infinite;
-  }
-
-  .htmx-added {
-      animation: fadeIn 0.4s ease;
+    html {
+        scroll-behavior: smooth;
+        font-family: var(--font-sans);
+        transition: background-color 0.3s ease;
+        color-scheme: light;
+        background: var(--color-std);
+        color: var(--color-fg);
+    }
+    html.dark {
+        color-scheme: dark;
     }
 
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
+    /* =========================================================== */
+    /* DARK THEME                                                    */
+    /* =========================================================== */
+    .dark {
+        --color-std: oklch(17% 0.012 260);
+        --color-panel: oklch(21% 0.014 260);
+        --color-border: oklch(30% 0.016 255);
+        --color-fg: oklch(94% 0.008 250);
+        --color-muted: oklch(66% 0.018 245);
+
+        --color-primary: oklch(74% 0.14 265);
+        --color-primary-fg: oklch(14% 0.015 260);
+        --color-accent: oklch(76% 0.11 195);
+        --color-accent-fg: oklch(14% 0.015 260);
+
+        --color-success: oklch(76% 0.19 145);
+        --color-error: oklch(70% 0.22 22);
+        --color-warning: oklch(82% 0.18 80);
+        --color-info: oklch(75% 0.14 225);
+
+        --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+        --shadow-md:
+            0 2px 8px -1px rgb(0 0 0 / 0.5), 0 1px 3px -1px rgb(0 0 0 / 0.4);
+        --shadow-lg:
+            0 10px 24px -6px rgb(0 0 0 / 0.6), 0 4px 8px -4px rgb(0 0 0 / 0.5);
     }
 
-   @keyframes fadeInUp {
-      from { opacity: 0; transform: translateY(30px); }
-      to { opacity: 1; transform: translateY(0); }
+    [x-cloak] {
+        display: none !important;
     }
-    .animate-fade-in-up { animation: fadeInUp 0.8s ease-out forwards; }
 
-    @keyframes scaleIn {
-      from { opacity: 0; transform: scale(0.9); }
-      to { opacity: 1; transform: scale(1); }
+    body {
+        min-height: 100vh;
+        background: var(--color-std);
+        color: var(--color-fg);
     }
-    .animate-scale-in { animation: scaleIn 0.6s ease-out forwards; }
 
+    button {
+        cursor: pointer;
+    }
+    input,
+    textarea {
+        cursor: text;
+    }
+    select,
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="file"],
+    input[type="range"] {
+        cursor: pointer;
+    }
+
+    /* HTMX in-flight indicator fade. */
+    .htmx-indicator {
+        opacity: 0;
+        transition: opacity 0.2s ease-in;
+    }
+    .htmx-request .htmx-indicator,
+    .htmx-request.htmx-indicator {
+        opacity: 1;
+    }
+
+    /* ------- Card surface (replaces clip-panel) ------- */
+    .card {
+        background: var(--color-panel);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-sm);
+    }
+
+    /* ------- Buttons: subtle lift + shadow on hover (replaces glow-btn) ------- */
+    .btn-base {
+        transition:
+            background-color 0.15s ease,
+            box-shadow 0.15s ease,
+            transform 0.1s ease,
+            border-color 0.15s ease;
+    }
+    .btn-base:hover:not(:disabled) {
+        box-shadow: var(--shadow-md);
+        transform: translateY(-1px);
+    }
+    .btn-base:active:not(:disabled) {
+        transform: translateY(0);
+        box-shadow: var(--shadow-sm);
+    }
+
+    /* ------- Inputs (shared skin) ------- */
+    .field {
+        background: var(--color-panel);
+        border: 1px solid var(--color-border);
+        color: var(--color-fg);
+        font-family: var(--font-sans);
+        font-size: 0.9rem;
+        line-height: 1.5;
+        padding: 0.55rem 0.75rem;
+        width: 100%;
+        border-radius: var(--radius);
+        outline: none;
+        transition:
+            border-color 0.15s,
+            box-shadow 0.15s,
+            background 0.15s;
+    }
+    .field::placeholder {
+        color: color-mix(in oklab, var(--color-muted) 85%, transparent);
+    }
+    .field:hover:not(:disabled) {
+        border-color: color-mix(
+            in oklab,
+            var(--color-primary) 40%,
+            var(--color-border)
+        );
+    }
+    .field:focus {
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 3px
+            color-mix(in oklab, var(--color-primary) 22%, transparent);
+    }
+    .field[aria-invalid="true"] {
+        border-color: var(--color-error);
+        box-shadow: 0 0 0 3px
+            color-mix(in oklab, var(--color-error) 22%, transparent);
+    }
+    .field:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+    /* ------- Checkbox / Radio / Switch ------- */
+    .check {
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        border: 1.5px solid var(--color-border);
+        border-radius: 5px;
+        background: var(--color-panel);
+        display: inline-grid;
+        place-content: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        flex: none;
+    }
+    .check:hover {
+        border-color: var(--color-primary);
+    }
+    .check:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px
+            color-mix(in oklab, var(--color-primary) 25%, transparent);
+    }
+    .check:checked {
+        background: var(--color-primary);
+        border-color: var(--color-primary);
+    }
+    .check:checked::after {
+        content: "";
+        width: 5px;
+        height: 9px;
+        margin-top: -2px;
+        border: solid var(--color-primary-fg);
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+    }
+
+    .radio {
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 1.5px solid var(--color-border);
+        background: var(--color-panel);
+        cursor: pointer;
+        transition: all 0.15s ease;
+        flex: none;
+        display: inline-grid;
+        place-content: center;
+    }
+    .radio:hover {
+        border-color: var(--color-primary);
+    }
+    .radio:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px
+            color-mix(in oklab, var(--color-primary) 25%, transparent);
+    }
+    .radio:checked {
+        border-color: var(--color-primary);
+    }
+    .radio:checked::after {
+        content: "";
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--color-primary);
+    }
+
+    .switch {
+        appearance: none;
+        width: 42px;
+        height: 24px;
+        position: relative;
+        background: color-mix(in oklab, var(--color-muted) 35%, transparent);
+        border-radius: 999px;
+        cursor: pointer;
+        transition: background 0.2s ease;
+        flex: none;
+    }
+    .switch::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: var(--shadow-sm);
+        transition: left 0.2s ease;
+    }
+    .switch:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px
+            color-mix(in oklab, var(--color-primary) 25%, transparent);
+    }
+    .switch:checked {
+        background: var(--color-primary);
+    }
+    .switch:checked::after {
+        left: 20px;
+    }
+
+    /* ------- Range slider ------- */
+    .range {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 6px;
+        border-radius: 999px;
+        background: color-mix(in oklab, var(--color-muted) 30%, transparent);
+        outline: none;
+    }
+    .range::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--color-primary);
+        border: 2px solid var(--color-panel);
+        box-shadow: var(--shadow-sm);
+        cursor: pointer;
+    }
+    .range::-moz-range-thumb {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--color-primary);
+        border: 2px solid var(--color-panel);
+        box-shadow: var(--shadow-sm);
+        cursor: pointer;
+    }
+
+    /* ------- Spinner ------- */
+    @keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+    .spinner {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 2px solid
+            color-mix(in oklab, var(--color-muted) 30%, transparent);
+        border-top-color: var(--color-primary);
+        animation: spin 0.7s linear infinite;
+        flex: none;
+    }
+
+    /* ------- Tooltip ------- */
+    [data-tip] {
+        position: relative;
+    }
+    [data-tip]:hover::after,
+    [data-tip]:focus-visible::after {
+        content: attr(data-tip);
+        position: absolute;
+        left: 50%;
+        top: calc(100% + 6px);
+        transform: translateX(-50%);
+        background: var(--color-fg);
+        color: var(--color-std);
+        padding: 4px 8px;
+        font-size: 12px;
+        white-space: nowrap;
+        z-index: 50;
+        border-radius: 6px;
+        box-shadow: var(--shadow-md);
+    }
+
+    /* ------- Skeleton shimmer ------- */
     @keyframes shimmer {
-      0% { background-position: -200% 0; }
-      100% { background-position: 200% 0; }
+        0% {
+            background-position: -200% 0;
+        }
+        100% {
+            background-position: 200% 0;
+        }
     }
-    .animate-shimmer {
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
-      background-size: 200% 100%;
-      animation: shimmer 2s infinite;
+    .skeleton {
+        border-radius: var(--radius);
+        background: linear-gradient(
+            90deg,
+            color-mix(in oklab, var(--color-muted) 12%, transparent) 0%,
+            color-mix(in oklab, var(--color-muted) 22%, transparent) 50%,
+            color-mix(in oklab, var(--color-muted) 12%, transparent) 100%
+        );
+        background-size: 200% 100%;
+        animation: shimmer 1.6s infinite linear;
     }
 
-  .toc-link.active {
-    color: rgb(var(--color-primary));
-    font-weight: 600;
-  }
+    /* ------- Progress bar ------- */
+    .bar {
+        height: 8px;
+        border-radius: 999px;
+        background: color-mix(in oklab, var(--color-muted) 25%, transparent);
+        position: relative;
+        overflow: hidden;
+    }
+    .bar > span {
+        display: block;
+        height: 100%;
+        border-radius: 999px;
+        background: var(--color-primary);
+        transition: width 0.4s ease;
+    }
 
-  .legal h1 {
-  @apply font-bold italic text-2xl text-accent;
-}
+    /* ------- Status dot pulse (kept — it's a familiar pattern) ------- */
+    @keyframes ping {
+        0% {
+            transform: scale(1);
+            opacity: 0.6;
+        }
+        75%,
+        100% {
+            transform: scale(2.2);
+            opacity: 0;
+        }
+    }
+    .pulse-dot {
+        position: relative;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--color-primary);
+        flex: none;
+    }
+    .pulse-dot::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: inherit;
+        animation: ping 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
 
-.legal h2 {
-  @apply font-bold text-accent italic text-xl;
-}
+    /* ------- Marquee ------- */
+    @keyframes marquee {
+        0% {
+            transform: translateX(0);
+        }
+        100% {
+            transform: translateX(-50%);
+        }
+    }
+    .marquee-track {
+        display: inline-flex;
+        white-space: nowrap;
+        animation: marquee 30s linear infinite;
+    }
+    .marquee-track--reverse {
+        animation-direction: reverse;
+    }
 
-.legal h3 {
-  @apply text-accent italic text-lg;
-}
+    /* ------- Toast slide ------- */
+    @keyframes toast-in {
+        from {
+            transform: translateY(-12px);
+            opacity: 0;
+        }
+        to {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    }
+    .toast-in {
+        animation: toast-in 0.25s ease-out;
+    }
 
-.legal p {
-  @apply w-full md:w-2/3 leading-6 my-2;
-}
-
-.legal li,
-.legal li > p {
-  @apply py-2 italic underline text-center w-full underline-offset-4;
-}
-
-.legal ul {
-  @apply flex flex-col w-full md:w-2/3 justify-center items-center py-2;
-}
-
+    /* ------- Scrollbar ------- */
+    ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: color-mix(in oklab, var(--color-muted) 40%, transparent);
+        border-radius: 999px;
+        border: 2px solid var(--color-std);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: color-mix(in oklab, var(--color-muted) 60%, transparent);
+    }
 }

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"log"
 
+	"github.com/__username__/go_boilerplate/cmd/boot"
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
@@ -17,17 +18,17 @@ func Setup(dsn string) {
 	var err error
 	pool, err = pgxpool.New(context.Background(), dsn)
 	if err != nil {
-		log.Fatalf("Unable to connect to database: %v", err)
+		boot.FatalLog("Unable to connect to database", err)
 	}
 
 	err = pool.Ping(context.Background())
 	if err != nil {
-		log.Fatalf("Unable to ping database: %v", err)
+		boot.FatalLog("Unable to ping database", err)
 	}
 
 	err = runMigrations(dsn)
 	if err != nil {
-		log.Fatalf("Unable to run migrations: %v", err)
+		boot.FatalLog("Unable to run migrations", err)
 	}
 }
 

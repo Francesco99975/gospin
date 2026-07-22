@@ -1,0 +1,359 @@
+package views
+
+import (
+	"github.com/__username__/go_boilerplate/internal/config"
+	"github.com/__username__/go_boilerplate/views/layouts"
+	"github.com/__username__/go_boilerplate/views/ui"
+)
+
+templ Theme(site config.Site) {
+	@layouts.Base(site) {
+		<!-- Top ticker: default (left-scrolling) marquee -->
+		@ui.Marquee(
+			ui.MarqueeItem{Text: "BASE UI", Kind: ui.DisplayPrimary},
+			ui.MarqueeItem{Text: "FLAT + ROUNDED", Kind: ui.DisplayAccent},
+			ui.MarqueeItem{Text: "ACCESSIBLE", Kind: ui.DisplaySuccess},
+			ui.MarqueeItem{Text: "HTMX + ALPINE", Kind: ui.DisplayInfo},
+		)
+		<main class="max-w-6xl mx-auto px-4 py-6 sm:py-10 flex flex-col gap-16">
+			<!-- Hero -->
+			<header class="card p-6 sm:p-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+				<div class="flex flex-col gap-3">
+					<p class="text-xs font-medium uppercase tracking-widest text-accent">ui / showcase</p>
+					<h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-balance">Base UI Kit</h1>
+					<p class="max-w-2xl text-sm sm:text-base text-muted text-pretty leading-relaxed">
+						A neutral, production-ready component set. HTMX-first for server sync,
+						Alpine for local interactivity, mobile-first, and fully themed through
+						Tailwind tokens. Toggle the theme in the header to preview dark mode.
+					</p>
+				</div>
+				<div class="flex flex-wrap items-center gap-4">
+					@ui.StatusDot("online", "Online")
+					@ui.StatusDot("pending", "Building")
+					@ui.StatusDot("offline", "Idle")
+				</div>
+			</header>
+			<!-- 01 · FOUNDATIONS -->
+			@themeSection("01", "Foundations", "color tokens & typography") {
+				<div class="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+					@themeSwatch("background", "--color-std")
+					@themeSwatch("surface", "--color-panel")
+					@themeSwatch("foreground", "--color-fg")
+					@themeSwatch("primary", "--color-primary")
+					@themeSwatch("accent", "--color-accent")
+					@themeSwatch("muted", "--color-muted")
+					@themeSwatch("success", "--color-success")
+					@themeSwatch("error", "--color-error")
+					@themeSwatch("warning", "--color-warning")
+					@themeSwatch("info", "--color-info")
+					@themeSwatch("border", "--color-border")
+				</div>
+				<div class="card p-6 flex flex-col gap-3 mt-2">
+					<div class="text-xs uppercase tracking-widest text-accent">typography</div>
+					<div class="text-3xl font-bold tracking-tight">Display — interface headings</div>
+					<div class="text-xl font-semibold">Headline — section titles</div>
+					<div class="text-base">Body lead — the quick brown fox jumps over the lazy dog.</div>
+					<div class="text-sm text-muted leading-relaxed">Body — default leading-relaxed. 0123456789 &amp; punctuation.</div>
+					<div class="font-mono text-xs text-accent">mono — metadata, code paths, timestamps</div>
+				</div>
+			}
+			<!-- 02 · NAVIGATION -->
+			@themeSection("02", "Navigation", "breadcrumbs, tabs, pagination") {
+				@ui.Breadcrumbs(
+					ui.Crumb{Label: "Home", Href: "/"},
+					ui.Crumb{Label: "UI", Href: "/ui"},
+					ui.Crumb{Label: "Navigation"},
+				)
+				@ui.Tabs("tab-over",
+					ui.TabItem{ID: "tab-over", Label: "Overview"},
+					ui.TabItem{ID: "tab-spec", Label: "Spec"},
+					ui.TabItem{ID: "tab-act", Label: "Activity"},
+				) {
+					@ui.TabPanel("tab-over") {
+						<div class="card p-4 mt-3 text-sm text-muted">Overview panel content.</div>
+					}
+					@ui.TabPanel("tab-spec") {
+						<div class="card p-4 mt-3 text-sm text-muted">Spec panel content.</div>
+					}
+					@ui.TabPanel("tab-act") {
+						<div class="card p-4 mt-3 text-sm text-muted">Activity feed content.</div>
+					}
+				}
+				<div class="mt-4">
+					@ui.Pagination(ui.PaginationProps{
+						Current:    3,
+						TotalRows:  100,
+						TotalPages: 8,
+						Window:     5,
+						URL:        "/theme",
+					})
+				</div>
+			}
+			<!-- 03 · ACTIONS -->
+			@themeSection("03", "Actions", "buttons, segmented, spinner, skeleton, FAB") {
+				<div class="card p-6 flex flex-col gap-6">
+					<div class="flex flex-wrap items-center gap-3">
+						<form hx-get="/healthcheck" { ui.WithLoading("demo-spin")... }>
+							@ui.Button(ui.ButtonProps{Variant: ui.ButtonPrimary, Type: ui.TypeSubmit, Loading: ui.LoadingConfig{IndicatorID: "demo-spin", Text: "Saving…"}}) {
+								Primary
+							}
+						</form>
+						@ui.Button(ui.ButtonProps{Variant: ui.ButtonAccent}) {
+							Accent
+						}
+						@ui.Button(ui.ButtonProps{Variant: ui.ButtonGhost}) {
+							Ghost
+						}
+						@ui.Button(ui.ButtonProps{Variant: ui.ButtonDanger}) {
+							Danger
+						}
+						@ui.Button(ui.ButtonProps{Variant: ui.ButtonSuccess}) {
+							Success
+						}
+						@ui.Button(ui.ButtonProps{Variant: ui.ButtonPrimary, Attrs: templ.Attributes{"disabled": true}}) {
+							Disabled
+						}
+					</div>
+					<div class="flex flex-wrap items-center gap-3">
+						@ui.Button(ui.ButtonProps{Variant: ui.ButtonPrimary, Size: ui.ButtonSM}) {
+							Small
+						}
+						@ui.Button(ui.ButtonProps{Variant: ui.ButtonPrimary, Size: ui.ButtonMD}) {
+							Medium
+						}
+						@ui.Button(ui.ButtonProps{Variant: ui.ButtonPrimary, Size: ui.ButtonLG}) {
+							Large
+						}
+						@ui.IconButton(ui.ButtonProps{Variant: ui.ButtonGhost, Attrs: templ.Attributes{"aria-label": "Add"}}) {
+							<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+						}
+						@ui.IconButton(ui.ButtonProps{Variant: ui.ButtonGhostDanger, Attrs: templ.Attributes{"aria-label": "Delete"}}) {
+							<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"></path></svg>
+						}
+					</div>
+					<div class="flex flex-wrap items-center gap-4">
+						@ui.Segmented("view", "grid",
+							ui.SegmentedOption{Value: "grid", Label: "Grid"},
+							ui.SegmentedOption{Value: "list", Label: "List"},
+							ui.SegmentedOption{Value: "map", Label: "Map"},
+						)
+						@ui.Spinner(ui.SpinnerMD)
+					</div>
+					<div class="grid gap-3 sm:grid-cols-3">
+						@ui.Skeleton("h-4 w-3/4")
+						@ui.Skeleton("h-4 w-1/2")
+						@ui.Skeleton("h-4 w-2/3")
+					</div>
+				</div>
+				<!-- FAB anchored to the section card -->
+				<div class="card p-6 relative min-h-28">
+					<div class="text-xs uppercase tracking-widest text-accent mb-2">floating action</div>
+					<p class="text-sm text-muted">A FAB pins to the corner for the primary action on a surface.</p>
+					<div class="absolute bottom-4 right-4">
+						@ui.FAB(templ.Attributes{"aria-label": "New item", "@click": "$dispatch('toast', { kind: 'success', msg: 'Created.' })"}) {
+							<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"></path></svg>
+						}
+					</div>
+				</div>
+			}
+			<!-- 04 · TEXT INPUTS -->
+			@themeSection("04", "Text Inputs", "input, textarea, search, stepper, password, otp, tags, file") {
+				<div class="card p-6 flex flex-col gap-5">
+					<div class="grid gap-5 md:grid-cols-2" x-data="{ email: '', err: '' }">
+						@ui.Input(ui.InputProps{Name: "name", Label: "Full name", Placeholder: "Jane Doe", Hint: "3–24 characters"})
+						@ui.Input(ui.InputProps{
+							Name: "email", Type: ui.InputEmail, Label: "Email (validated)", Placeholder: "you@example.com",
+							Attrs: templ.Attributes{
+								"x-model":       "email",
+								":aria-invalid": "!!err",
+								"@blur":         "err = /\\S+@\\S+\\.\\S+/.test(email) ? '' : 'invalid'",
+							},
+						})
+						@ui.NumberStepper(ui.NumberStepperProps{Name: "qty", Label: "Quantity", Min: 0, Max: 99})
+						@ui.Search(ui.SearchProps{Name: "q", Label: "Search", Placeholder: "search…", GetURL: "/api/search", TargetID: "theme-search-results"})
+					</div>
+					<div id="theme-search-results" class="text-xs text-muted min-h-4"></div>
+					@ui.Textarea(ui.TextareaProps{Name: "brief", Label: "Brief", Rows: 4, MaxLength: 280, Placeholder: "Describe the project…"})
+					<div class="grid gap-5 md:grid-cols-2">
+						@ui.SecurePasswordInput(ui.PasswordProps{
+							Name: "password", Label: "Password", ShowStrength: true,
+							MinLen: 8, RequireNumber: true, RequireCaps: true, RequireSymbol: true,
+						})
+						@ui.OTP(ui.OTPProps{Name: "otp", Length: 6, Label: "Verification code"})
+					</div>
+					@ui.TagInput(ui.TagInputProps{Name: "tags", Label: "Tags", Initial: []string{"design", "urgent"}})
+					@ui.FileUpload(ui.FileUploadProps{Name: "file", Label: "Attachments", Accept: "image/*,.pdf", Multiple: true, PostURL: "/api/upload", TargetID: "theme-file-result"})
+					<div id="theme-file-result" class="text-xs text-muted min-h-4"></div>
+				</div>
+			}
+			<!-- 05 · SELECTION -->
+			@themeSection("05", "Selection", "checkbox, radio, switch, droplist, range, chips, combobox") {
+				<div class="card p-6 grid gap-8 md:grid-cols-2">
+					<div class="flex flex-col gap-3">
+						@ui.Checkbox(ui.CheckboxProps{Name: "c1", Label: "Accept terms of service", Checked: true})
+						@ui.Checkbox(ui.CheckboxProps{Name: "c2", Label: "Enroll in beta program"})
+						@ui.Checkbox(ui.CheckboxProps{Name: "c3", Label: "Disabled option", Disabled: true})
+					</div>
+					@ui.RadioGroup("role", "member", "Role",
+						ui.RadioOption{Value: "member", Label: "Member"},
+						ui.RadioOption{Value: "admin", Label: "Admin"},
+						ui.RadioOption{Value: "guest", Label: "Guest"},
+					)
+					<div class="flex flex-col gap-3">
+						@ui.Switch(ui.SwitchProps{Name: "s1", Label: "Two-factor auth", Checked: true, PostURL: "/api/settings/2fa"})
+						@ui.Switch(ui.SwitchProps{Name: "s2", Label: "Autosave to cloud", PostURL: "/api/settings/autosave"})
+					</div>
+					<div class="flex flex-col gap-4">
+						@ui.Droplist(ui.DroplistProps{
+							Name: "region", Label: "Region",
+							Opts: []ui.DropOption{
+								{Value: "na", Label: "North America"},
+								{Value: "eu", Label: "Europe"},
+								{Value: "ap", Label: "Asia Pacific"},
+							},
+						})
+						@ui.Range(ui.RangeProps{Name: "vol", Label: "Volume", Min: 0, Max: 100, Value: 66, Unit: "%"})
+					</div>
+				</div>
+				<div class="card p-6 flex flex-col gap-6">
+					@ui.FilterChips(ui.FilterChipsProps{Name: "filters", Label: "Filters", Options: []string{"All", "Active", "Urgent", "Done"}, Initial: []string{"Active"}})
+					@ui.Combobox(ui.ComboboxProps{Name: "assignees", Label: "Assignees", Placeholder: "search people…", All: []string{"Alex Chen", "Sam Rivera", "Priya Patel", "Jordan Lee"}})
+				</div>
+			}
+			<!-- 06 · FEEDBACK -->
+			@themeSection("06", "Feedback", "progress, badges, rating, alerts") {
+				<div class="card p-6 grid gap-4 md:grid-cols-2">
+					@ui.ProgressBar(ui.ProgressBarProps{Label: "Download", Value: 62, ShowValue: true})
+					@ui.ProgressBar(ui.ProgressBarProps{Label: "Live feed", Indeterminate: true})
+				</div>
+				<div class="card p-6 flex flex-wrap items-center gap-8">
+					@ui.ProgressRing(ui.ProgressRingProps{Value: 74, Size: 110, Label: "Uptime", Note: "24h"})
+					<div class="flex flex-wrap gap-2">
+						@ui.Badge(ui.BadgePrimary, false) {
+							New
+						}
+						@ui.Badge(ui.BadgeAccent, false) {
+							Beta
+						}
+						@ui.Badge(ui.BadgeSuccess, false) {
+							Active
+						}
+						@ui.Badge(ui.BadgeWarning, false) {
+							Pending
+						}
+						@ui.Badge(ui.BadgeError, false) {
+							Failed
+						}
+						@ui.Badge(ui.BadgeMuted, true) {
+							Neutral
+						}
+					</div>
+					@ui.Rating(ui.RatingProps{Name: "rating", Value: 3, Max: 5})
+				</div>
+				<div class="grid gap-3 md:grid-cols-2">
+					@ui.Alert(ui.AlertInfo, "Heads up") {
+						Scheduled maintenance tonight at 10pm.
+					}
+					@ui.Alert(ui.AlertSuccess, "Done") {
+						Your changes were saved.
+					}
+					@ui.Alert(ui.AlertWarning, "Warning") {
+						Storage nearing capacity.
+					}
+					@ui.Alert(ui.AlertError, "Error") {
+						Unauthorized access attempt detected.
+					}
+				</div>
+			}
+			<!-- 07 · OVERLAYS -->
+			@themeSection("07", "Overlays", "modal, drawer, menu, tooltip, accordion, ⌘K") {
+				<div class="card p-6 flex flex-col gap-5" x-data="{ modal: false, drawer: false }">
+					<div class="flex flex-wrap gap-3">
+						@ui.Button(ui.ButtonProps{Variant: ui.ButtonPrimary, Size: ui.ButtonSM, Attrs: templ.Attributes{"@click": "modal = true"}}) {
+							Open modal
+						}
+						@ui.Button(ui.ButtonProps{Variant: ui.ButtonGhost, Size: ui.ButtonSM, Attrs: templ.Attributes{"@click": "drawer = true"}}) {
+							Open drawer
+						}
+						@ui.Button(ui.ButtonProps{Variant: ui.ButtonGhost, Size: ui.ButtonSM, Attrs: templ.Attributes{"@click": "$dispatch('cmdk:open')"}}) {
+							Command (⌘K)
+						}
+						@ui.DropdownMenu("More",
+							ui.MenuItem{Label: "Edit", OnClick: "$dispatch('toast', { kind: 'info', msg: 'editing…' })"},
+							ui.MenuItem{Label: "Share", OnClick: "$dispatch('toast', { kind: 'info', msg: 'link copied' })"},
+							ui.MenuItem{Divider: true},
+							ui.MenuItem{Label: "Archive", OnClick: "$dispatch('toast', { kind: 'warning', msg: 'archived' })"},
+							ui.MenuItem{Label: "Delete", Danger: true, OnClick: "$dispatch('toast', { kind: 'error', msg: 'deleted' })"},
+						)
+						@ui.Tooltip("I appear on hover and focus") {
+							<span class="text-sm text-accent underline decoration-dotted cursor-help">What is this?</span>
+						}
+					</div>
+					@ui.Modal(ui.ModalProps{Title: "Confirm sign out", Subtitle: "Session", OpenExpr: "modal"}) {
+						<p class="text-sm text-muted">This will end all active sessions. Proceed?</p>
+						<div class="mt-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+							@ui.Button(ui.ButtonProps{Variant: ui.ButtonGhost, Size: ui.ButtonSM, Attrs: templ.Attributes{"@click": "modal = false"}}) {
+								Cancel
+							}
+							@ui.Button(ui.ButtonProps{Variant: ui.ButtonPrimary, Size: ui.ButtonSM, Attrs: templ.Attributes{"@click": "modal = false; $dispatch('toast', { kind: 'success', msg: 'Signed out.' })"}}) {
+								Confirm
+							}
+						</div>
+					}
+					@ui.Drawer(ui.DrawerProps{Title: "Account panel", OpenExpr: "drawer", Side: ui.DrawerRight}) {
+						<div class="flex flex-col gap-3 text-sm text-muted">
+							<p>session_id: 8a2f-91d0</p>
+							<p>latency: 12ms</p>
+							<p>region: eu-west</p>
+						</div>
+					}
+				</div>
+				@ui.Accordion(
+					ui.AccordionItem{Title: "How do I sync with my Go server?", Body: "Every input that needs server state exposes PostURL/GetURL + TargetID props that map to hx-post/hx-get/hx-target."},
+					ui.AccordionItem{Title: "Does this work without JS?", Body: "Core forms submit via HTMX (progressive enhancement). Only the flashy bits need Alpine."},
+					ui.AccordionItem{Title: "Is it accessible?", Body: "All interactive widgets ship focus rings, ARIA roles, and keyboard handlers."},
+				)
+				@ui.CommandPalette(
+					ui.Command{Label: "Create new project", Keys: "⌘ N"},
+					ui.Command{Label: "Search people", Keys: "/"},
+					ui.Command{Label: "Toggle theme", Keys: "⌘ J"},
+					ui.Command{Label: "Sign out", Keys: "⌘ Q"},
+				)
+			}
+		</main>
+		<!-- Bottom ticker: reverse (right-scrolling) marquee -->
+		@ui.MarqueeReverse(
+			ui.MarqueeItem{Text: "BASE UI", Kind: ui.DisplayPrimary},
+			ui.MarqueeItem{Text: "FLAT + ROUNDED + ACCESSIBLE", Kind: ui.DisplayMuted},
+		)
+		@ui.ToastStack()
+	}
+}
+
+// -----------------------------------------------------------------------------
+// local helpers — kept in-file so @Index reads top-to-bottom
+// -----------------------------------------------------------------------------
+// themeSection is the flat section header used across the page.
+templ themeSection(num, title, subtitle string) {
+	<section class="scroll-mt-20 flex flex-col gap-4">
+		<header class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1 border-b border-border pb-3">
+			<div class="flex flex-col gap-1">
+				<p class="text-xs font-medium uppercase tracking-widest text-accent">{ num }</p>
+				<h2 class="text-2xl sm:text-3xl font-bold tracking-tight">{ title }</h2>
+			</div>
+			<p class="text-xs text-muted">{ subtitle }</p>
+		</header>
+		{ children... }
+	</section>
+}
+
+// themeSwatch previews a single design token.
+templ themeSwatch(name, token string) {
+	<div class="card p-3 flex flex-col gap-2">
+		<div class="h-14 rounded-lg border border-border" style={ "background: var(" + token + ")" }></div>
+		<div class="flex flex-col">
+			<p class="text-sm font-medium">{ name }</p>
+			<p class="font-mono text-[10px] text-muted">{ token }</p>
+		</div>
+	</div>
+}

@@ -2,15 +2,15 @@ package layouts
 
 import (
 	"github.com/__username__/go_boilerplate/internal/config"
-	"github.com/__username__/go_boilerplate/views/components"
-	"strconv"
+	"github.com/__username__/go_boilerplate/views/ui"
 )
 
-templ Error(site config.Site) {
+templ Error(site config.Site, title string) {
 	@CoreHTML(site) {
 		<div class="min-h-screen flex flex-col">
+			@ui.ErrorHeader(title)
 			{ children... }
-			@components.Footer(site.AppName, strconv.Itoa(site.Year))
+			@ui.ErrorFooter(title)
 		</div>
 	}
 }

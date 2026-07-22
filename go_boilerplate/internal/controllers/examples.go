@@ -1,7 +1,11 @@
 package controllers
 
 import (
+	"fmt"
+	"log/slog"
 	"net/http"
+	"time"
+
 	//===
 	"bytes"
 	"context"
@@ -9,17 +13,16 @@ import (
 	"strings"
 
 	"github.com/__username__/go_boilerplate/internal/database"
+	"github.com/__username__/go_boilerplate/internal/enums"
+	"github.com/__username__/go_boilerplate/internal/httperr"
 	"github.com/__username__/go_boilerplate/internal/repository"
 	"github.com/__username__/go_boilerplate/views/components"
 	"github.com/google/uuid"
-	"github.com/labstack/gommon/log"
 
 	===//
 
-	"github.com/__username__/go_boilerplate/internal/apperrors"
 	"github.com/__username__/go_boilerplate/internal/config"
 
-	"github.com/__username__/go_boilerplate/internal/enums"
 	"github.com/__username__/go_boilerplate/internal/helpers"
 
 	"github.com/__username__/go_boilerplate/views"
@@ -43,12 +46,13 @@ func Examples() echo.HandlerFunc {
 //===
 func FetchAllUsers() echo.HandlerFunc {
 	return func(c echo.Context) error {
+		herr := httperr.New("fetching users", "FetchAllUsers", c.Response().Header().Get(echo.HeaderXRequestID))
 		repo := repository.New(database.Pool())
 
 		users, err := repo.GetAllUsers(context.Background())
 
 		if err != nil {
-			return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusInternalServerError, Message: err.Error(), UserMessage: "Error fetching users"}, nil)
+			return herr.HandleEchoPage(http.StatusInternalServerError, err)
 		}
 
 		csrf := c.Get("csrf").(string)
@@ -62,6 +66,8 @@ func FetchAllUsers() echo.HandlerFunc {
 
 func AddNewUser() echo.HandlerFunc {
 	return func(c echo.Context) error {
+		herr := httperr.New("creating user", "AddNewUser", c.Response().Header().Get(echo.HeaderXRequestID))
+
 		repo := repository.New(database.Pool())
 
 		username := c.FormValue("username")
@@ -74,12 +80,12 @@ func AddNewUser() echo.HandlerFunc {
 		})
 
 		if err != nil {
-			return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusInternalServerError, Message: err.Error(), UserMessage: "Error creating user"}, nil)
+			return herr.Handle(c.Response(), http.StatusInternalServerError, err)
 		}
 
 		userCount, err := repo.CountUsers(context.Background())
 		if err != nil {
-			return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusInternalServerError, Message: err.Error(), UserMessage: "Error counting users"}, nil)
+			return herr.Handle(c.Response(), http.StatusInternalServerError, err)
 		}
 
 		csrf := c.Get("csrf").(string)
@@ -94,20 +100,21 @@ func AddNewUser() echo.HandlerFunc {
 
 func ToggeleUserEmail() echo.HandlerFunc {
 	return func(c echo.Context) error {
+		herr := httperr.New("toggeling user email", "ToggeleUserEmail", c.Response().Header().Get(echo.HeaderXRequestID))
 		repo := repository.New(database.Pool())
 
 		id := c.Param("id")
-		log.Debugf("ID: %s", id)
+		slog.Debug("ID: " + id)
 		uid, err := uuid.Parse(id)
 
 		if err != nil {
-			return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusInternalServerError, Message: err.Error(), UserMessage: "Error fetching user"}, nil)
+			return herr.Handle(c.Response(), http.StatusInternalServerError, err)
 		}
 
 		user, err := repo.GetUserByID(context.Background(), uid)
 
 		if err != nil {
-			return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusInternalServerError, Message: err.Error(), UserMessage: "Error fetching user"}, nil)
+			return herr.Handle(c.Response(), http.StatusInternalServerError, err)
 		}
 		var newEmail string
 		if strings.Contains(user.Email, ".dev") {
@@ -116,7 +123,7 @@ func ToggeleUserEmail() echo.HandlerFunc {
 			newEmail = strings.Replace(user.Email, ".com", ".dev", 1)
 		}
 
-		log.Debugf("New email: %s", newEmail)
+		slog.Debug("New email: " + newEmail)
 
 		updatedUser, err := repo.UpdateUserEmail(context.Background(), repository.UpdateUserEmailParams{
 			ID:    user.ID,
@@ -124,7 +131,7 @@ func ToggeleUserEmail() echo.HandlerFunc {
 		})
 
 		if err != nil {
-			return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusInternalServerError, Message: err.Error(), UserMessage: "Error updating user"}, nil)
+			return herr.Handle(c.Response(), http.StatusInternalServerError, err)
 		}
 
 		html := helpers.MustRenderHTML(components.EmailPartial(updatedUser.ID.String(), updatedUser.Email))
@@ -136,29 +143,30 @@ func ToggeleUserEmail() echo.HandlerFunc {
 
 func DeleteUser() echo.HandlerFunc {
 	return func(c echo.Context) error {
+		herr := httperr.New("deleting user", "DeleteUser", c.Response().Header().Get(echo.HeaderXRequestID))
 		repo := repository.New(database.Pool())
 
 		id := c.Param("id")
 		uid, err := uuid.Parse(id)
 
-		log.Debugf("ID: %s", id)
+		slog.Debug("ID: " + id)
 
 		if err != nil {
-			return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusInternalServerError, Message: err.Error(), UserMessage: "Error parsing UUID"}, nil)
+			return herr.Handle(c.Response(), http.StatusInternalServerError, err)
 		}
 
 		rows, err := repo.DeleteUser(context.Background(), uid)
 
 		if err != nil {
-			return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusInternalServerError, Message: err.Error(), UserMessage: "Error deleting user"}, nil)
+			return herr.Handle(c.Response(), http.StatusInternalServerError, err)
 		}
 		if rows == 0 {
-			return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusNotFound, Message: "User Not found for deletion", UserMessage: "User not found"}, nil)
+			return herr.Handle(c.Response(), http.StatusNotFound, err)
 		}
 
 		userCount, err := repo.CountUsers(context.Background())
 		if err != nil {
-			return apperrors.SendReturnedGenericHTMLError(c, apperrors.GenericError{Code: http.StatusInternalServerError, Message: err.Error(), UserMessage: "Error counting users"}, nil)
+			return herr.Handle(c.Response(), http.StatusInternalServerError, err)
 		}
 
 		// Build response with multiple fragments
@@ -182,27 +190,21 @@ func DeleteUser() echo.HandlerFunc {
 
 func BelowFormError() echo.HandlerFunc {
 	return func(c echo.Context) error {
-		return apperrors.SendReturnedHTMLErrorMessage(c, apperrors.ErrorMessage{
-			Error:       apperrors.GenericError{Code: http.StatusBadRequest, Message: "Error in form", UserMessage: "I was programmed to be gone in 20 seconds"},
-			Box:         enums.Boxes.BELOW,
-			Persistance: "20000"}, nil)
+		herr := httperr.New("error below form", "BelowFormError", c.Response().Header().Get(echo.HeaderXRequestID))
+		return herr.HandleOnForm(c.Response(), http.StatusBadRequest, fmt.Errorf("Error below form"), enums.Boxes.BELOW, new(time.Second*20))
 	}
 }
 
 func ReplaceFormError() echo.HandlerFunc {
 	return func(c echo.Context) error {
-		return apperrors.SendReturnedHTMLErrorMessage(c, apperrors.ErrorMessage{
-			Error:       apperrors.GenericError{Code: http.StatusBadRequest, Message: "Error in form", UserMessage: "I was programmed to stay put"},
-			Box:         enums.Boxes.REPLACE,
-			Persistance: ""}, nil)
+		herr := httperr.New("replace form error", "ReplaceFormError", c.Response().Header().Get(echo.HeaderXRequestID))
+		return herr.HandleOnForm(c.Response(), http.StatusBadRequest, fmt.Errorf("Error in form replce"), enums.Boxes.REPLACE, nil)
 	}
 }
 
 func ToastFormError() echo.HandlerFunc {
 	return func(c echo.Context) error {
-		return apperrors.SendReturnedHTMLErrorMessage(c, apperrors.ErrorMessage{
-			Error:       apperrors.GenericError{Code: http.StatusBadRequest, Message: "Error in form", UserMessage: "I was programmed to be gone in 3 seconds"},
-			Box:         enums.Boxes.TOAST_TR,
-			Persistance: "3000"}, nil)
+		herr := httperr.New("toast form error", "ToastFormError", c.Response().Header().Get(echo.HeaderXRequestID))
+		return herr.Handle(c.Response(), http.StatusBadRequest, fmt.Errorf("Error in form toast"))
 	}
 }
