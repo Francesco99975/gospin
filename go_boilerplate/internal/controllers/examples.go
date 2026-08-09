@@ -2,7 +2,7 @@ package controllers
 
 import (
 	"fmt"
-	"log/slog"
+
 	"net/http"
 	"time"
 
@@ -12,9 +12,10 @@ import (
 	"strconv"
 	"strings"
 
+	"log/slog"
+
 	"github.com/__username__/go_boilerplate/internal/database"
-	"github.com/__username__/go_boilerplate/internal/enums"
-	"github.com/__username__/go_boilerplate/internal/httperr"
+
 	"github.com/__username__/go_boilerplate/internal/repository"
 	"github.com/__username__/go_boilerplate/views/components"
 	"github.com/google/uuid"
@@ -22,6 +23,8 @@ import (
 	===//
 
 	"github.com/__username__/go_boilerplate/internal/config"
+	"github.com/__username__/go_boilerplate/internal/enums"
+	"github.com/__username__/go_boilerplate/internal/httperr"
 
 	"github.com/__username__/go_boilerplate/internal/helpers"
 
