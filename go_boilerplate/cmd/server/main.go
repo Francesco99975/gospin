@@ -11,6 +11,7 @@ import (
 
 	"github.com/__username__/go_boilerplate/cmd/boot"
 	"github.com/__username__/go_boilerplate/internal/config"
+	"github.com/__username__/go_boilerplate/internal/enums"
 	"github.com/labstack/echo/v4"
 
 	//===
@@ -28,7 +29,10 @@ func main() {
 	slog.SetDefault(boot.NewLogger())
 
 	if err := config.LoadManifest("./static"); err != nil {
-		log.Fatalf("Failed to load Vite manifest: %v", err)
+		if boot.Environment.GoEnv != enums.Environments.DEVELOPMENT {
+			log.Fatalf("loading asset manifest: %v", err)
+		}
+		slog.Warn("asset manifest not loaded", "error", err)
 	}
 
 	// Create a root ctx and a CancelFunc which can be used to cancel retentionMap goroutine

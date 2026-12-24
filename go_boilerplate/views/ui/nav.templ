@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/__username__/go_boilerplate/views/icons"
 	"strings"
+	"cmp"
 )
 
 // NavLink is one entry in the navigation. Active state is computed client-side
@@ -11,12 +12,13 @@ type NavLink struct {
 	Label string
 	Href  string
 	CTA   bool
+	Icon  templ.Component
 }
 
 var DefaultNavLinks = []NavLink{
-	{Label: "Home", Href: "/auth"},
-	{Label: "Theme", Href: "/theme"},
-	{Label: "About", Href: "/about"},
+	{Label: "Home", Href: "/auth", Icon: icons.Lense("w-5 h-5")},
+    {Label: "Theme", Href: "/theme", Icon: icons.Camera("w-5 h-5")},
+    {Label: "About", Href: "/about", Icon: icons.Info("w-5 h-5")},
 }
 
 var AdminNavLinks = []NavLink{
@@ -46,16 +48,57 @@ templ HeaderBrand(appName, title, homeHref string) {
 		class="flex items-center gap-3 group min-w-0"
 		aria-label={ nonEmpty(title, appName) }
 	>
-		<span class="w-10 h-10 rounded-lg bg-primary grid place-items-center flex-none group-hover:scale-105 transition-transform duration-200 shadow-sm">
-			<span class="text-primary-foreground font-black text-lg leading-none">
-				{ string(firstRune(nonEmpty(title, appName), 'V')) }
-			</span>
-		</span>
-		<span class="leading-tight min-w-0 hidden sm:block">
-			<span class="block text-[11px] text-muted font-medium truncate">{ appName }</span>
-			<span class="block font-bold text-base lg:text-lg text-foreground truncate">{ title }</span>
-		</span>
+		@icons.Lense("text-primary w-5 h-5")
+		<span class="text-xl font-semibold tracking-tight">{ appName }</span>
 	</a>
+}
+
+templ HeaderBrandFg(appName, title, homeHref string) {
+	<a
+		href={ templ.SafeURL(nonEmpty(homeHref, "/")) }
+		class="flex items-center gap-3 group min-w-0"
+		aria-label={ nonEmpty(title, appName) }
+	>
+		@icons.Lense("text-primary-fg  w-5 h-5")
+		<span class="text-xl font-semibold tracking-tight">{ appName }</span>
+	</a>
+}
+
+templ DrawerNav(links ...NavLink) {
+	{{list := links
+if len(list) == 0 {
+	list = DefaultNavLinks
+}
+	}}
+	<nav class="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Primary" x-data="{path: window.location.pathname}" hx-boost="true">
+		for _, l := range list {
+			{{ active := activeExpr(l.Href) }}
+			if l.CTA {
+				<a
+					href={ templ.SafeURL(l.Href) }
+					:aria-current={ active + " ? 'page' : null" }
+					class="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold shadow-sm hover:bg-primary/90 transition-colors"
+				>
+					<span>
+						@l.Icon
+					</span>
+					<span>{ l.Label }</span>
+				</a>
+			} else {
+				<a
+					href={ templ.SafeURL(l.Href) }
+					:aria-current={ active + " ? 'page' : null" }
+					class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition"
+					:class={ active + " ? 'bg-primary text-primary-fg font-semibold' : 'text-muted hover:bg-std hover:text-fg'" }
+				>
+					<span>
+						@l.Icon
+					</span>
+					<span>{ l.Label }</span>
+				</a>
+			}
+		}
+	</nav>
 }
 
 // HeaderNav is the desktop primary nav (hidden under md). Reads inherited
@@ -66,7 +109,10 @@ if len(list) == 0 {
 	list = DefaultNavLinks
 }
 	}}
-	<nav class="hidden md:flex items-center gap-1 lg:gap-2" aria-label="Primary">
+	<nav
+		class="hidden md:flex items-center gap-1 lg:gap-2"
+		aria-label="Primary"
+	>
 		for _, l := range list {
 			{{ active := activeExpr(l.Href) }}
 			if l.CTA {
@@ -220,6 +266,22 @@ type PaginationProps struct {
 	PushURL    bool
 	Window     int
 	Attrs      templ.Attributes
+	Href func(page int) string
+}
+
+func (p PaginationProps) pageHref(page int) string {
+	if p.Href != nil {
+		return p.Href(page)
+	}
+	param := p.Param
+	if param == "" {
+		param = "page"
+	}
+	sep := "?"
+	if strings.Contains(p.URL, "?") {
+		sep = "&"
+	}
+	return p.URL + sep + param + "=" + itoa(page)
 }
 
 // Pagination is a compact, HTMX-driven server pager with sliding window and
@@ -261,57 +323,25 @@ templ Pagination(p PaginationProps) {
 // real <a href> navigation (progressive enhancement), matching the behaviour
 // we added to the cyberpunk version.
 templ paginationBtn(p PaginationProps, target int, disabled bool, label, aria, sizing string) {
-	{{param := p.Param
-if param == "" {
-	param = "page"
-}
-	}}
-	{{swap := p.Swap
-if swap == "" {
-	swap = "innerHTML"
-}
-	}}
-	{{ asLink := p.Swap == "" && p.Target == "" }}
-	{{sep := "?"
-if strings.Contains(p.URL, "?") {
-	sep = "&"
-}
-	}}
 	if disabled {
 		<span
 			class={ "rounded-lg border border-border text-muted opacity-40 cursor-not-allowed flex items-center justify-center", sizing }
 			aria-disabled="true"
 			aria-label={ aria }
 		>{ label }</span>
-	} else if asLink {
+	} else {
+		{{ href := p.pageHref(target) }}
 		<a
-			href={ templ.SafeURL(p.URL + sep + param + "=" + itoa(target)) }
+			href={ templ.SafeURL(href) }
 			class={ "rounded-lg border border-border text-foreground hover:bg-muted/40 hover:border-primary/40 transition-colors", sizing }
 			aria-label={ aria }
-			if p.Include != "" {
-				x-on:click={ "const u = new URL($el.href, location.origin); " +
-					"document.querySelectorAll('" + p.Include + "').forEach(el => { if(el.name) u.searchParams.set(el.name, el.value); }); " +
-					"$el.href = u.pathname + u.search;" }
+			if p.Target != "" {
+				hx-get={ href }
+				hx-target={ "#" + p.Target }
+				hx-swap={ cmp.Or(p.Swap, "innerHTML") }
 			}
 			{ p.Attrs... }
 		>{ label }</a>
-	} else {
-		<button
-			type="button"
-			class={ "rounded-lg border border-border text-foreground hover:bg-muted/40 hover:border-primary/40 transition-colors", sizing }
-			aria-label={ aria }
-			hx-get={ p.URL }
-			hx-target={ "#" + p.Target }
-			hx-swap={ swap }
-			hx-vals={ `{"` + param + `": ` + itoa(target) + `}` }
-			if p.Include != "" {
-				hx-include={ p.Include }
-			}
-			if p.PushURL {
-				hx-push-url
-			}
-			{ p.Attrs... }
-		>{ label }</button>
 	}
 }
 

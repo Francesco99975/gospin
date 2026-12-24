@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,11 +35,13 @@ import (
 
 func createRouter(ctx context.Context) *echo.Echo {
 	e := echo.New()
+	e.IPExtractor = echo.ExtractIPFromXFFHeader()
 	e.Logger.SetOutput(io.Discard)
 	e.HideBanner = true
 	e.HidePort = true
 	e.Use(middlewares.SlogLogger())
 	e.Use(middleware.RemoveTrailingSlash())
+	e.Use(middlewares.MonitoringMiddleware())
 	e.Use(middlewares.RateLimiter())
 	// Apply Gzip middleware, but skip it for /metrics
 	e.Use(middleware.GzipWithConfig(middleware.GzipConfig{
@@ -46,7 +50,7 @@ func createRouter(ctx context.Context) *echo.Echo {
 			return c.Path() == "/metrics" // Skip compression for /metrics
 		},
 	}))
-	e.Use(middlewares.MonitoringMiddleware())
+
 	e.GET("/metrics", echo.WrapHandler(promhttp.Handler()), middlewares.MetricsAccessMiddleware())
 	e.GET("/healthcheck", func(c echo.Context) error {
 		time.Sleep(5 * time.Second)
@@ -104,14 +108,11 @@ func createRouter(ctx context.Context) *echo.Echo {
 	})
 
 	e.GET("/sitemap.xml", func(c echo.Context) error {
-		sitemap := config.GetDefaultSite(c.Request()).Sitemap
-
-		if sitemap == nil {
-			slog.Warn("Sitemap not configured")
-			return c.NoContent(404)
+		sitemap, err := config.GenerateSitemap()
+		if err != nil {
+			return err
 		}
-
-		return c.Blob(200, "application/xml", sitemap)
+		return c.Blob(http.StatusOK, "application/xml", sitemap)
 	})
 
 	e.GET("/robots.txt", func(c echo.Context) error {
@@ -119,19 +120,11 @@ func createRouter(ctx context.Context) *echo.Echo {
 
 		baseURL := boot.Environment.URL
 
-		if boot.Environment.GoEnv == enums.Environments.PRODUCTION {
-			content = fmt.Sprintf(`User-agent: *
+		content = fmt.Sprintf(`User-agent: *
 Allow: /
 
 Sitemap: %s/sitemap.xml
 `, baseURL)
-		} else {
-			content = fmt.Sprintf(`User-agent: *
-Disallow: /
-
-Sitemap: %s/sitemap.xml
-`, baseURL)
-		}
 
 		return c.Blob(200, "text/plain", []byte(content))
 	})
@@ -160,10 +153,6 @@ Sitemap: %s/sitemap.xml
 		},
 	}))
 
-	//--
-	go wsManager.Run()
-	--//
-
 	web.GET("/", controllers.Index())
 	web.GET("/theme", controllers.Theme())
 	web.GET("/examples", controllers.Examples())
@@ -188,73 +177,56 @@ Sitemap: %s/sitemap.xml
 
 	return e
 }
-
 func serverErrorHandler(err error, c echo.Context) {
-	// Default to internal server error (500)
-	code := http.StatusInternalServerError
-	var message any = "Internal Server Error"
-
-	// Check if it's an echo.HTTPError
-	if he, ok := err.(*echo.HTTPError); ok {
-		code = he.Code
-		message = he.Message
+	// Already answered (httperr, rate limiter): don't write twice.
+	if c.Response().Committed || err == nil {
+		return
 	}
 
-	// Check the Accept header to decide the response format
-	if strings.Contains(c.Request().Header.Get("Accept"), "application/json") {
-		// Respond with JSON if the client prefers JSON
-		_ = c.JSON(code, map[string]any{
-			"error":   true,
-			"message": message,
-			"status":  code,
-		})
+	code := http.StatusInternalServerError
+	message := http.StatusText(code)
+
+	var he *echo.HTTPError
+	if errors.As(err, &he) {
+		code = he.Code
+		message = fmt.Sprint(he.Message)
 	} else {
-		// Prepare data for rendering the error page (HTML)
-		data := config.GetDefaultSite(c.Request())
-		data.Nonce = c.Get("nonce").(string)
-		data.CSRF = c.Get("csrf").(string)
+		slog.Error("unhandled error", "error", err, "path", c.Request().URL.Path)
+	}
 
-		var title string
-		switch code {
-		case http.StatusNotFound:
-			title = "Not Found"
-		case http.StatusUnauthorized:
-			title = "Unauthorized"
-		case http.StatusForbidden:
-			title = "Forbidden"
-		case http.StatusInternalServerError:
-			title = "Internal Server Error"
-		case http.StatusServiceUnavailable:
-			title = "Service Unavailable"
-		case http.StatusGatewayTimeout:
-			title = "Gateway Timeout"
-		case http.StatusBadGateway:
-			title = "Bad Gateway"
-		case http.StatusBadRequest:
-			title = "Bad Request"
-		case http.StatusConflict:
-			title = "Conflict"
-		case http.StatusUnprocessableEntity:
-			title = "Unprocessable Entity"
-		default:
-			title = "Internal Server Error"
-		}
+	var writeErr error
+	switch {
+	case c.Request().Method == http.MethodHead:
+		writeErr = c.NoContent(code)
 
-		var marquee string
+	case strings.Contains(c.Request().Header.Get(echo.HeaderAccept), echo.MIMEApplicationJSON):
+		writeErr = c.JSON(code, map[string]any{"error": true, "message": message, "status": code})
+
+	default:
+		data := config.GetDefaultSite(c.Request(), c.Path())
+		data.Nonce, _ = c.Get("nonce").(string)
+		data.CSRF, _ = c.Get("csrf").(string)
+
+		marquee := "Client Error"
 		if code >= 500 {
 			marquee = "Server Error"
-		} else {
-			marquee = "Client Error"
 		}
 
-		html := helpers.MustRenderHTML(views.Error(data, views.ErrorContentProps{
+		html, renderErr := helpers.RenderHTML(c.Request().Context(), views.Error(data, views.ErrorContentProps{
 			Marquee: marquee,
-			Code:    fmt.Sprintf("%d", code),
-			Title:   title,
-			Detail:  message.(string),
+			Code:    strconv.Itoa(code),
+			Title:   http.StatusText(code),
+			Detail:  message,
 		}))
+		if renderErr != nil {
+			slog.Error("rendering error page", "error", renderErr)
+			writeErr = c.String(code, message)
+			break
+		}
+		writeErr = c.HTMLBlob(code, html)
+	}
 
-		// Respond with HTML (default) if the client prefers HTML
-		_ = c.Blob(code, "text/html; charset=utf-8", html)
+	if writeErr != nil {
+		slog.Error("writing error response", "error", writeErr)
 	}
 }

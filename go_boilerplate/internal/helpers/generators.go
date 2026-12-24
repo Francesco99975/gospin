@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"math/big"
 	"strings"
@@ -107,13 +108,11 @@ func GenerateProofBulkUUIDV4(bulk int, isCollision func(error) bool, attempt fun
 		return nil, fmt.Errorf("bulk must be 1-100, got %d", bulk)
 	}
 
-	uuids := make([]uuid.UUID, bulk)
-	for i := range bulk {
-		uuids[i] = uuid.New()
-	}
-
 	for range maxAttempts {
-
+		uuids := make([]uuid.UUID, bulk)
+		for i := range bulk {
+			uuids[i] = uuid.New()
+		}
 		err := attempt(uuids)
 		if err == nil {
 			return uuids, nil
@@ -135,18 +134,21 @@ func GenerateUniqueID() uint {
 	return uint(binary.BigEndian.Uint64(hash[:8]))
 }
 
-const charset = "abcdefghkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ123456789%$#@"
+const tokenCharset = "abcdefghkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ123456789" // 54 chars
 
-func GenerateBase62Token(length int) (string, error) {
+func GenerateBase54Token(length int) (string, error) {
+	if length < 0 {
+		return "", errors.New("invalid token length")
+	}
 	token := make([]byte, length)
-	max := big.NewInt(int64(len(charset)))
+	max := big.NewInt(int64(len(tokenCharset)))
 
-	for i := range length {
+	for i := range token {
 		n, err := rand.Int(rand.Reader, max)
 		if err != nil {
 			return "", err
 		}
-		token[i] = charset[n.Int64()]
+		token[i] = tokenCharset[n.Int64()]
 	}
 
 	return string(token), nil
@@ -202,19 +204,18 @@ func GenerateBackupCodes(codesIds []uuid.UUID) (*BackupCodes, error) {
 // generateSecureCode creates a random uppercase + digits string
 func generateSecureCode(length int) (string, error) {
 	const charset = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-	bytes := make([]byte, length)
+	max := big.NewInt(int64(len(charset)))
+	code := make([]byte, length)
 
-	_, err := rand.Read(bytes)
-	if err != nil {
-		return "", err
+	for i := range code {
+		n, err := rand.Int(rand.Reader, max) // uniform in [0, max)
+		if err != nil {
+			return "", err
+		}
+		code[i] = charset[n.Int64()]
 	}
 
-	// Map random bytes to charset
-	for i := range bytes {
-		bytes[i] = charset[bytes[i]%byte(len(charset))]
-	}
-
-	return string(bytes), nil
+	return string(code), nil
 }
 
 // pretty-print for display (e.g., "ABCD-EFGH-IJKL")

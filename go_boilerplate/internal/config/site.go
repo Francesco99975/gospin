@@ -3,7 +3,11 @@ package config
 import (
 	"encoding/xml"
 	"fmt"
+	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/__username__/go_boilerplate/cmd/boot"
@@ -53,7 +57,7 @@ type Organization struct {
 	Name         string         `json:"name"`
 	Url          string         `json:"url"`
 	Logo         string         `json:"logo"`
-	ContactPoint []ContactPoint `json:"contactPoint"`
+	ContactPoint []ContactPoint `json:"contactPoint,omitempty"`
 }
 
 type ContactPoint struct {
@@ -98,32 +102,26 @@ type Site struct {
 	CSSIntegrity string
 }
 
-func generateSitemap() []byte {
-	baseURL := boot.Environment.URL
+func GenerateSitemap() ([]byte, error) {
+	base := strings.TrimRight(boot.Environment.URL, "/")
+	sitemap := URLSet{Xmlns: "http://www.sitemaps.org/schemas/sitemap/0.9"}
 
-	urls := []URL{
-		{Loc: baseURL + "/", LastMod: time.Now().Format("2006-01-02")},
-		{Loc: baseURL + "/gallery"},
-		{Loc: baseURL + "/about"},
-		{Loc: baseURL + "/privacy", LastMod: time.Now().Format("2006-01-02")},
-		{Loc: baseURL + "/terms", LastMod: time.Now().Format("2006-01-02")},
+	for _, path := range slices.Sorted(maps.Keys(pageMeta)) {
+		if pageMeta[path].Indexable {
+			sitemap.URLs = append(sitemap.URLs, URL{Loc: base + path})
+		}
 	}
 
-	sitemap := URLSet{
-		Xmlns: "http://www.sitemaps.org/schemas/sitemap/0.9",
-		URLs:  urls,
-	}
-
-	output, err := xml.MarshalIndent(sitemap, "", "  ")
+	out, err := xml.MarshalIndent(sitemap, "", "  ")
 	if err != nil {
-		panic("Sitemap generation failed: " + err.Error())
+		return nil, fmt.Errorf("generating sitemap: %w", err)
 	}
-
-	return append([]byte(xml.Header), output...)
+	return append([]byte(xml.Header), out...), nil
 }
-func GetDefaultSite(r *http.Request) Site {
 
-	meta, ok := pageMeta[r.URL.Path]
+func GetDefaultSite(r *http.Request, routePath string) Site {
+
+	meta, ok := pageMeta[routePath]
 	if !ok {
 		meta = PageMeta{
 			Title:       "Error",
@@ -136,12 +134,8 @@ func GetDefaultSite(r *http.Request) Site {
 
 	cssFile, cssIntegrity := GetCSS("index")
 
-	protocol := "http"
-	if r.TLS != nil {
-		protocol = "https"
-	}
-
-	canonical := fmt.Sprintf("%s://%s%s", protocol, r.Host, r.URL.Path)
+	canonical := strings.TrimRight(boot.Environment.URL, "/") + r.URL.EscapedPath()
+	slog.Debug("canonical link", slog.String("link", canonical))
 
 	var robots string
 	if meta.Indexable {
@@ -150,10 +144,13 @@ func GetDefaultSite(r *http.Request) Site {
 		robots = "noindex, nofollow"
 	}
 
+	var sitemap []byte
+	sitemap, _ = GenerateSitemap()
+
 	return Site{
 		AppName:  "GoSOT",
 		Title:    meta.Title,
-		Metatags: SEO{Description: meta.Description, Keywords: "custom cakes, custom cake, birthday cakes, wedding cakes", Author: "__username__", Canonical: canonical, Robots: robots},
+		Metatags: SEO{Description: meta.Description, Keywords: "", Author: "__username__", Canonical: canonical, Robots: robots},
 		Year:     time.Now().Year(),
 		Organization: Organization{
 			Context:      "https://schema.org",
@@ -161,9 +158,9 @@ func GetDefaultSite(r *http.Request) Site {
 			Name:         "GoSOT",
 			Url:          boot.Environment.URL,
 			Logo:         fmt.Sprintf("%s/assets/images/pwa-512x512.png", boot.Environment.URL),
-			ContactPoint: []ContactPoint{{Type: "Person", Telephone: "+1-202-555-0144", ContactType: "customer service"}},
+			ContactPoint: nil,
 		},
-		Sitemap:      generateSitemap(),
+		Sitemap:      sitemap,
 		Styles:       meta.ExtraStyles,
 		SeoScripts:   helpers.FilteredSlice(meta.ExtraScripts, func(es ExtraScript) bool { return es.Seo }),
 		PageScripts:  helpers.FilteredSlice(meta.ExtraScripts, func(es ExtraScript) bool { return !es.Seo }),

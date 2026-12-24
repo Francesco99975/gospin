@@ -1,5 +1,7 @@
 package ui
 
+import "github.com/__username__/go_boilerplate/views/icons"
+
 // ModalProps controls a dialog's behaviour. The caller owns the `open` state
 // via OpenExpr — the Modal itself does not create it.
 type ModalProps struct {
@@ -127,6 +129,27 @@ templ Drawer(p DrawerProps) {
 			{ children... }
 		</aside>
 	</div>
+}
+
+type NavDrawerProps struct {
+        Title    string
+        OpenExpr string
+}
+
+// Drawer is a side-sliding panel with backdrop.
+templ NavDrawer(p NavDrawerProps) {
+        <aside
+                class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-panel border-r border-border flex flex-col transition-transform"
+                :class={ p.OpenExpr + " ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'" }
+        >
+                <div class="h-16 flex items-center gap-2 px-5 border-b border-border">
+                        @icons.Lense("test-primary w-5 h-5")
+                        <span class="font-semibold tracking-tight">{ p.Title }</span>
+                </div>
+                { children... }
+        </aside>
+        <!-- Backdrop for mobile -->
+        <div x-show={ p.OpenExpr } @click={ p.OpenExpr + " = false" } class="fixed inset-0 z-30 bg-black/40 lg:hidden"></div>
 }
 
 // MenuItem — single row in a @DropdownMenu.

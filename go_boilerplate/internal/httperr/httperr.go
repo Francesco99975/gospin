@@ -1,11 +1,13 @@
 package httperr
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/__username__/go_boilerplate/internal/enums"
@@ -166,7 +168,7 @@ func (h *HttpErrorMessage) HandleJSON(w http.ResponseWriter, code int, err error
 // echo.HTTPError which Echo's serverErrorHandler catches to render the
 // appropriate error page or JSON response based on the Accept header.
 func (h *HttpErrorMessage) HandleEchoPage(code int, err error) error {
-	return handleEchoPage(h, code, err)
+	return handleEchoPage(h, "", code, err)
 }
 
 // ─── errorCall handlers (with why override) ───────────────────────────────────
@@ -189,7 +191,7 @@ func (c *errorCall) HandleJSON(w http.ResponseWriter, code int, err error) error
 
 // HandleEchoPage is for navigational handlers with a why override.
 func (c *errorCall) HandleEchoPage(code int, err error) error {
-	return handleEchoPage(c.h, code, err)
+	return handleEchoPage(c.h, c.whyOverride, code, err)
 }
 
 // ─── shared implementations ───────────────────────────────────────────────────
@@ -216,7 +218,13 @@ func handleOnForm(h *HttpErrorMessage, whyOverride string, w http.ResponseWriter
 
 	message := h.buildMessage(code, whyOverride)
 
-	htmlBytes := helpers.MustRenderHTML(components.ErrorMsg(message, box, prs))
+	// An error handler must not panic: still send the status if rendering fails.
+	htmlBytes, renderErr := helpers.RenderHTML(context.Background(), components.ErrorMsg(message, box, prs))
+	if renderErr != nil {
+		h.log(http.StatusInternalServerError, renderErr)
+		w.WriteHeader(code)
+		return renderErr
+	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
@@ -248,10 +256,10 @@ func handleJSON(h *HttpErrorMessage, whyOverride string, w http.ResponseWriter, 
 	return err
 }
 
-func handleEchoPage(h *HttpErrorMessage, code int, err error) error {
+func handleEchoPage(h *HttpErrorMessage, whyOverride string, code int, err error) error {
 	monitoring.RecordError(fmt.Sprintf("%d", code))
 	h.log(code, err)
-	return echo.NewHTTPError(code)
+	return echo.NewHTTPError(code, h.buildMessage(code, whyOverride)).SetInternal(err)
 }
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -262,7 +270,7 @@ func (h *HttpErrorMessage) buildMessage(code int, whyOverride string) string {
 	descriptor := h.resolve(code)
 	why := descriptor.why
 	if whyOverride != "" {
-		why = whyOverride
+		why = strings.TrimRight(whyOverride, ". ")
 	}
 	return fmt.Sprintf(
 		"%s failed, %s. %s.",

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"golang.org/x/time/rate"
 )
 
 type Client struct {
@@ -28,10 +29,10 @@ type Client struct {
 
 func (client *Client) read() {
 	defer func() {
-		client.manager.disconnect <- client
+		client.manager.remove(client)
 	}()
 
-	client.socket.SetReadLimit(messageBufferSize)
+	client.socket.SetReadLimit(maxMessageSize)
 
 	// Configure Wait time for Pong response, use Current time + pongWait
 	// This has to be done here to set the first initial timer.
@@ -42,9 +43,12 @@ func (client *Client) read() {
 
 	client.socket.SetPongHandler(client.pongHandler)
 
+	limiter := rate.NewLimiter(messagesPerSecond, messageBurst)
+
+	badMessages := 0
+
 	for {
 		_, payload, err := client.socket.ReadMessage()
-		slog.Debug("message received", slog.String("payload", string(payload)))
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 				slog.Debug("error reading message", slog.Any("error", err))
@@ -52,17 +56,24 @@ func (client *Client) read() {
 			return
 		}
 
-		var request Event
-		if err := json.Unmarshal(payload, &request); err != nil {
-			slog.Error("error marshalling message", slog.Any("error", err))
-			return // Breaking the connection here might be harsh xD
+		if !limiter.Allow() {
+			slog.Warn("websocket rate limit exceeded", slog.String("id", client.id))
+			return
 		}
 
-		slog.Debug("event received", slog.Any("request", request))
-
-		if err := client.manager.routeEvent(request, client); err != nil {
-			slog.Error("error routing event", slog.Any("error", err))
-			return
+		var request Event
+		err = json.Unmarshal(payload, &request)
+		if err == nil {
+			slog.Debug("event received", slog.String("type", request.Type), slog.Int("bytes", len(payload)))
+			err = client.manager.routeEvent(request, client)
+		}
+		if err != nil {
+			badMessages++
+			slog.Warn("rejected websocket message", slog.String("id", client.id), slog.Any("error", err))
+			if badMessages >= maxBadMessages {
+				return
+			}
+			client.manager.sendTo(client, Event{Type: EventError, Payload: json.RawMessage(`{"message":"invalid request"}`)})
 		}
 	}
 }
@@ -72,40 +83,45 @@ func (client *Client) write() {
 
 	defer func() {
 		ticker.Stop()
-		client.manager.disconnect <- client
+		client.manager.remove(client)
+		// Closing the socket also makes read() return.
+		if err := client.socket.Close(); err != nil {
+			slog.Debug("error closing socket", slog.Any("error", err))
+		}
 	}()
+
+	send := func(messageType int, data []byte) error {
+		if err := client.socket.SetWriteDeadline(time.Now().Add(writeWait)); err != nil {
+			return err
+		}
+		return client.socket.WriteMessage(messageType, data)
+	}
 
 	for {
 		select {
 		case message, ok := <-client.egress:
-			// Ok will be false Incase the egress channel is closed
 			if !ok {
-				// Manager has closed this connection channel, so communicate that to frontend
-				if err := client.socket.WriteMessage(websocket.CloseMessage, nil); err != nil {
-					// Log that the connection is closed and the reason
-					slog.Info("connection closed", slog.Any("error", err))
-
+				// The manager removed this client.
+				if err := send(websocket.CloseMessage, nil); err != nil {
+					slog.Debug("connection closed", slog.Any("error", err))
 				}
-				// Return to close the goroutine
 				return
 			}
 
 			data, err := json.Marshal(message)
 			if err != nil {
 				slog.Error("error marshalling message", slog.Any("error", err))
-				return // closes the connection, should we really
+				continue // one bad event should not end the connection
 			}
-			// Write a Regular text message to the connection
-			if err := client.socket.WriteMessage(websocket.TextMessage, data); err != nil {
-				slog.Error("error writing message", slog.Any("error", err))
+			if err := send(websocket.TextMessage, data); err != nil {
+				slog.Debug("error writing message", slog.Any("error", err))
+				return
 			}
 			slog.Debug("message sent", slog.String("message", message.Type))
 		case <-ticker.C:
-			slog.Debug("ping")
-			// Send the Ping
-			if err := client.socket.WriteMessage(websocket.PingMessage, []byte{}); err != nil {
-				slog.Error("error writing message", slog.Any("error", err))
-				return // return to break this goroutine triggeing cleanup
+			if err := send(websocket.PingMessage, nil); err != nil {
+				slog.Debug("error writing ping", slog.Any("error", err))
+				return
 			}
 		}
 	}

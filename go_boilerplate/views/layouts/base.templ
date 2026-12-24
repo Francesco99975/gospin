@@ -9,10 +9,10 @@ import (
 // Base layout for unauthenticated pages
 templ Base(site config.Site) {
 	@CoreHTML(site) {
+		@components.Header(site)
 		<div class="min-h-screen flex flex-col">
-			@components.Header(site)
 			{ children... }
-			@components.Footer(site.AppName, strconv.Itoa(site.Year))
 		</div>
+		@components.Footer(site.Title, strconv.FormatInt(int64(site.Year), 10))
 	}
 }

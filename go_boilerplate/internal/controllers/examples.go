@@ -1,7 +1,7 @@
 package controllers
 
 import (
-	"fmt"
+	"errors"
 
 	"net/http"
 	"time"
@@ -35,12 +35,12 @@ import (
 
 func Examples() echo.HandlerFunc {
 	return func(c echo.Context) error {
-		data := config.GetDefaultSite(c.Request())
+		data := config.GetDefaultSite(c.Request(), c.Path())
 
 		data.CSRF = c.Get("csrf").(string)
 		data.Nonce = c.Get("nonce").(string)
 
-		html := helpers.MustRenderHTML(views.Examples(data))
+		html := helpers.MustRenderHTML(c.Request().Context(), views.Examples(data))
 
 		return c.Blob(http.StatusOK, "text/html; charset=utf-8", html)
 	}
@@ -60,7 +60,7 @@ func FetchAllUsers() echo.HandlerFunc {
 
 		csrf := c.Get("csrf").(string)
 
-		html := helpers.MustRenderHTML(components.UsersList(users, csrf))
+		html := helpers.MustRenderHTML(c.Request().Context(), components.UsersList(users, csrf))
 
 		return c.Blob(http.StatusOK, "text/html; charset=utf-8", html)
 
@@ -93,9 +93,9 @@ func AddNewUser() echo.HandlerFunc {
 
 		csrf := c.Get("csrf").(string)
 
-		html := helpers.MustRenderHTML(components.UserItem(user.ID, user.Username, user.Email, csrf))
-		html = append(html, helpers.MustRenderHTML(components.UserCountPartial(strconv.FormatInt(int64(int(userCount)), 10), true))...)
-		html = append(html, helpers.MustRenderHTML(components.EmptyUserMessage(userCount == 0, true))...)
+		html := helpers.MustRenderHTML(c.Request().Context(), components.UserItem(user.ID, user.Username, user.Email, csrf))
+		html = append(html, helpers.MustRenderHTML(c.Request().Context(), components.UserCountPartial(strconv.FormatInt(int64(int(userCount)), 10), true))...)
+		html = append(html, helpers.MustRenderHTML(c.Request().Context(), components.EmptyUserMessage(userCount == 0, true))...)
 
 		return c.Blob(http.StatusOK, "text/html; charset=utf-8", html)
 	}
@@ -137,7 +137,7 @@ func ToggeleUserEmail() echo.HandlerFunc {
 			return herr.Handle(c.Response(), http.StatusInternalServerError, err)
 		}
 
-		html := helpers.MustRenderHTML(components.EmailPartial(updatedUser.ID.String(), updatedUser.Email))
+		html := helpers.MustRenderHTML(c.Request().Context(), components.EmailPartial(updatedUser.ID.String(), updatedUser.Email))
 
 		return c.Blob(http.StatusOK, "text/html; charset=utf-8", html)
 
@@ -180,10 +180,10 @@ func DeleteUser() echo.HandlerFunc {
 		buf.WriteString("") // Empty response removes the element
 
 		// 2. OOB: Update user count
-		buf.Write(helpers.MustRenderHTML(components.UserCountPartial(strconv.Itoa(int(userCount)), true)))
+		buf.Write(helpers.MustRenderHTML(c.Request().Context(), components.UserCountPartial(strconv.Itoa(int(userCount)), true)))
 
 		// 3. OOB: Show empty message if no users left
-		buf.Write(helpers.MustRenderHTML(components.EmptyUserMessage(userCount == 0, true)))
+		buf.Write(helpers.MustRenderHTML(c.Request().Context(), components.EmptyUserMessage(userCount == 0, true)))
 
 		return c.Blob(http.StatusOK, "text/html; charset=utf-8", buf.Bytes())
 	}
@@ -194,20 +194,20 @@ func DeleteUser() echo.HandlerFunc {
 func BelowFormError() echo.HandlerFunc {
 	return func(c echo.Context) error {
 		herr := httperr.New("error below form", "BelowFormError", c.Response().Header().Get(echo.HeaderXRequestID))
-		return herr.HandleOnForm(c.Response(), http.StatusBadRequest, fmt.Errorf("Error below form"), enums.Boxes.BELOW, new(time.Second*20))
+		return herr.HandleOnForm(c.Response(), http.StatusBadRequest, errors.New("error below form"), enums.Boxes.BELOW, new(time.Second*20))
 	}
 }
 
 func ReplaceFormError() echo.HandlerFunc {
 	return func(c echo.Context) error {
 		herr := httperr.New("replace form error", "ReplaceFormError", c.Response().Header().Get(echo.HeaderXRequestID))
-		return herr.HandleOnForm(c.Response(), http.StatusBadRequest, fmt.Errorf("Error in form replce"), enums.Boxes.REPLACE, nil)
+		return herr.HandleOnForm(c.Response(), http.StatusBadRequest, errors.New("error in form replace"), enums.Boxes.REPLACE, nil)
 	}
 }
 
 func ToastFormError() echo.HandlerFunc {
 	return func(c echo.Context) error {
 		herr := httperr.New("toast form error", "ToastFormError", c.Response().Header().Get(echo.HeaderXRequestID))
-		return herr.Handle(c.Response(), http.StatusBadRequest, fmt.Errorf("Error in form toast"))
+		return herr.Handle(c.Response(), http.StatusBadRequest, errors.New("error in form toast"))
 	}
 }

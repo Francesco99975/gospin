@@ -11,6 +11,7 @@ import (
 	===//
 
 	"github.com/__username__/go_boilerplate/internal/enums"
+	"github.com/sixafter/nanoid"
 	//%-"github.com/joho/godotenv"
 )
 
@@ -39,6 +40,10 @@ func isValidDSN(dsn string) bool {
 
 ===//
 
+var Slugerr nanoid.Interface
+
+const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz02356789"
+
 type Config struct {
 	Port  string
 	Host  string
@@ -56,8 +61,8 @@ type Config struct {
 var Environment = &Config{}
 
 func LoadEnvVariables() error {
-
-	//%-err := godotenv.Load(".env")
+	var err error
+	//%-err = godotenv.Load(".env")
 	//%-if err != nil {
 	//%-	return fmt.Errorf("cannot load environment variables")
 	//%-}
@@ -84,6 +89,11 @@ func LoadEnvVariables() error {
 		Environment.URL = fmt.Sprintf("http://%s:%s", localIP, Environment.Port)
 	} else {
 		Environment.URL = fmt.Sprintf("https://%s", Environment.Host)
+	}
+
+	Slugerr, err = nanoid.NewGenerator(nanoid.WithAlphabet(alphabet), nanoid.WithLengthHint(7))
+	if err != nil {
+		return err
 	}
 
 	return nil

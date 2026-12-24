@@ -2,6 +2,7 @@ package connections
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -10,28 +11,26 @@ type Event struct {
 	Payload json.RawMessage `json:"payload"`
 }
 
-type HtmlData struct {
-	Id   string `json:"id"`
-	Html string `json:"html"`
-}
-
 type EventHandler func(event Event, c *Client) error
 
 const (
 	EventNewCategory = "newcategory"
+	EventOtp         = "otp"
+	EventError       = "error"
+
+	RoomBase  = "base"
+	RoomAdmin = "admin"
 )
 
-func SendNewCategoryHandler(event Event, client *Client) error {
-	var outgoingEvent Event
-	outgoingEvent.Payload = event.Payload
-	outgoingEvent.Type = EventNewCategory
-
-	for client := range client.manager.clients {
-		// Only send to clients inside the same chatroom
-		if client.room != "admin" {
-			client.egress <- outgoingEvent
-		}
+// SendNewCategoryHandler lets an admin announce a category to everyone else.
+func SendNewCategoryHandler(event Event, sender *Client) error {
+	if !sender.manager.inRoom(sender, RoomAdmin) {
+		return errors.New("only admins can announce categories")
 	}
+
+	outgoing := Event{Type: EventNewCategory, Payload: event.Payload}
+	// match runs under the manager's lock, so reading room is safe.
+	sender.manager.broadcast(outgoing, func(c *Client) bool { return c.room != RoomAdmin })
 	return nil
 }
 
@@ -47,9 +46,9 @@ func SendOtpHandler(event Event, client *Client) error {
 
 	// Verify OTP is existing
 	if !client.manager.otps.VerifyOTP(payload.OTP) {
-		return fmt.Errorf("authauthorized bad otp in request")
+		return fmt.Errorf("unauthorized bad otp in request")
 	}
 
-	client.room = "admin"
+	client.manager.setRoom(client, RoomAdmin)
 	return nil
 }

@@ -1,4 +1,21 @@
 package ui
+import "github.com/__username__/go_boilerplate/views/icons"
+// ThemeToggle flips the inherited `darkMode` reactive property. HeaderCore
+// owns the $watch that persists to localStorage and toggles html.dark.
+//
+// REQUIRED PARENT SCOPE: an ancestor x-data must expose `darkMode` (bool).
+// If you use @HeaderCore (directly or via @Header) this is already true.
+templ ThemeToggle() {
+        <button
+                @click="darkMode = !darkMode"
+                class="p-2.5 rounded-full bg-accent/10 hover:bg-accent/20 transition-all duration-200 hover:scale-110 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:ring-offset-2 focus:ring-offset-primary"
+                aria-label="Toggle dark mode"
+                :aria-pressed="darkMode.toString()"
+        >
+                @icons.Sun("stroke-primary w-5 h-5")
+                @icons.Moon("stroke-primary w-5 h-5")
+        </button>
+}
 
 type DisplayStyle string
 

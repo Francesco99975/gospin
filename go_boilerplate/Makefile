@@ -25,11 +25,11 @@ help: ## Show this help message
 # Commands
 .PHONY: test
 test: ## Run all tests
-	go test -v -race -bench=. -benchmem ./...
+	go test -v -race -count=3 -bench=. -benchmem ./...
 
 .PHONY: coverage
 coverage: ## Run tests with coverage
-	go test -race -count=3 -timeout=30m  -bench=. -benchmem -coverprofile=coverage.out ./...
+	go test -race -timeout=30m  -bench=. -benchmem -coverprofile=coverage.out ./...
 	go tool cover -html=coverage.out
 
 .PHONY: dev

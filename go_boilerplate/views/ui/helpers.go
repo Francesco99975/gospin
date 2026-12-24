@@ -51,9 +51,9 @@ func commandsToJS(cs []Command) string {
 func itoa(n int) string { return strconv.Itoa(n) }
 
 // ftoa returns a float formatted without a trailing zero-fraction.
-// func ftoa(f float64) string {
-// 	return strconv.FormatFloat(f, 'f', -1, 64)
-// }
+func ftoa(f float64) string {
+	return strconv.FormatFloat(f, 'f', -1, 64)
+}
 
 // nonEmpty returns fallback if s is the zero string.
 func nonEmpty(s, fallback string) string {
@@ -71,26 +71,26 @@ func nonZero(n, fallback int) int {
 	return n
 }
 
-// func floatsToJS(xs []float64) string {
-// 	parts := make([]string, 0, len(xs))
-// 	for _, f := range xs {
-// 		parts = append(parts, ftoa(f))
-// 	}
-// 	return "[" + strings.Join(parts, ",") + "]"
-// }
+func floatsToJS(xs []float64) string {
+	parts := make([]string, 0, len(xs))
+	for _, f := range xs {
+		parts = append(parts, ftoa(f))
+	}
+	return "[" + strings.Join(parts, ",") + "]"
+}
 
 // firstRune returns the upper-cased first rune of s, or fallback if s is empty.
 // Used by HeaderBrand to derive a one-letter logo glyph from the app title.
-func firstRune(s string, fallback rune) rune {
-	for _, r := range s {
-		if r >= 'a' && r <= 'z' {
-			return r - 32
-		} else {
-			return r
-		}
-	}
-	return fallback
-}
+// func firstRune(s string, fallback rune) rune {
+// 	for _, r := range s {
+// 		if r >= 'a' && r <= 'z' {
+// 			return r - 32
+// 		} else {
+// 			return r
+// 		}
+// 	}
+// 	return fallback
+// }
 
 // repeat returns s concatenated n times. Used for input placeholders such as
 // the OTPSingle "000000" dots that scale with Length.

@@ -7,26 +7,18 @@ import (
 	"github.com/a-h/templ"
 )
 
-func RenderHTML(page templ.Component) ([]byte, error) {
-	buf := bytes.NewBuffer(nil)
-
-	err := page.Render(context.Background(), buf)
-
-	if err != nil {
-		return []byte{}, err
+func RenderHTML(ctx context.Context, page templ.Component) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := page.Render(ctx, &buf); err != nil {
+		return nil, err
 	}
-
 	return buf.Bytes(), nil
 }
 
-func MustRenderHTML(page templ.Component) []byte {
-	buf := bytes.NewBuffer(nil)
-
-	err := page.Render(context.Background(), buf)
-
+func MustRenderHTML(ctx context.Context, page templ.Component) []byte {
+	html, err := RenderHTML(ctx, page)
 	if err != nil {
 		panic(err)
 	}
-
-	return buf.Bytes()
+	return html
 }

@@ -182,7 +182,7 @@ templ Theme(site config.Site) {
 						@ui.OTP(ui.OTPProps{Name: "otp", Length: 6, Label: "Verification code"})
 					</div>
 					@ui.TagInput(ui.TagInputProps{Name: "tags", Label: "Tags", Initial: []string{"design", "urgent"}})
-					@ui.FileUpload(ui.FileUploadProps{Name: "file", Label: "Attachments", Accept: "image/*,.pdf", Multiple: true, PostURL: "/api/upload", TargetID: "theme-file-result"})
+					@ui.FileUpload(ui.FileUploadProps{Name: "file", Label: "Attachments", Accept: "image/*,.pdf", Multiple: true})
 					<div id="theme-file-result" class="text-xs text-muted min-h-4"></div>
 				</div>
 			}

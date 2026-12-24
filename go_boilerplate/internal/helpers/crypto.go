@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"io"
 
 	"golang.org/x/crypto/chacha20poly1305"
@@ -47,6 +48,9 @@ func Decrypt(ciphertext string, key []byte) ([]byte, error) {
 		return nil, err
 	}
 	nonceSize := aead.NonceSize()
+	if len(ciphertextBytes) < nonceSize+aead.Overhead() {
+		return nil, errors.New("ciphertext too short")
+	}
 	nonce, ciphertext2 := ciphertextBytes[:nonceSize], ciphertextBytes[nonceSize:]
 	return aead.Open(nil, nonce, ciphertext2, nil)
 }

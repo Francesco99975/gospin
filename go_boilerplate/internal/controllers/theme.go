@@ -11,12 +11,12 @@ import (
 
 func Theme() echo.HandlerFunc {
 	return func(c echo.Context) error {
-		data := config.GetDefaultSite(c.Request())
+		data := config.GetDefaultSite(c.Request(), c.Path())
 
 		data.CSRF = c.Get("csrf").(string)
 		data.Nonce = c.Get("nonce").(string)
 
-		html := helpers.MustRenderHTML(views.Theme(data))
+		html := helpers.MustRenderHTML(c.Request().Context(), views.Theme(data))
 
 		return c.Blob(http.StatusOK, "text/html; charset=utf-8", html)
 	}

@@ -1,6 +1,10 @@
 package helpers
 
-import "github.com/mileusna/useragent"
+import (
+	"strings"
+
+	"github.com/mileusna/useragent"
+)
 
 func GetUaOS(ua string) string {
 	parsedUa := useragent.Parse(ua)
@@ -12,7 +16,10 @@ func GetUaDeviceType(ua string) string {
 	parsedUa := useragent.Parse(ua)
 
 	var deviceType string
-	if parsedUa.Mobile {
+	// Android tablets omit "Mobile", but the library still reports them as mobile.
+	if parsedUa.OS == "Android" && !parsedUa.Bot && !strings.Contains(ua, "Mobile") {
+		deviceType = "tablet"
+	} else if parsedUa.Mobile {
 		deviceType = "mobile"
 	} else if parsedUa.Tablet {
 		deviceType = "tablet"
@@ -37,7 +44,7 @@ func GetUaBrowser(ua string) string {
 		browser = "safari"
 	} else if parsedUa.IsEdge() {
 		browser = "edge"
-	} else if parsedUa.IsInternetExplorer() {
+	} else if parsedUa.IsInternetExplorer() || parsedUa.Name == "Trident" {
 		browser = "ie"
 	} else if parsedUa.IsOpera() {
 		browser = "opera"
